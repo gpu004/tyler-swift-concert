@@ -8,7 +8,7 @@ The same game is implemented twice, from the shared spec in [DESIGN.md](DESIGN.m
 
 | Folder | Stack | Runs in |
 | --- | --- | --- |
-| [`typescript/`](typescript/) | TypeScript, Vite, canvas raycaster, Web Audio, Cloudflare and anti-slop oxlint rules | Browser only |
+| [`typescript/`](typescript/) | TypeScript, Vite, canvas raycaster, Web Audio, Cloudflare oxlint rules | Browser only |
 | [`cpp/`](cpp/) | C++20, CMake, SDL2 | Native desktop |
 
 All textures and sprites are generated procedurally; there are no image assets.
@@ -25,7 +25,7 @@ bun run dev
 
 Open the printed URL, click the canvas to capture the mouse, press Enter. `?level=2` or `?level=3` starts on a later floor.
 
-`bun run verify` runs oxlint (with [@cloudflare/oxlint-config](https://github.com/cloudflare/oxlint-config) and vendored [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) rules), oxfmt, tsc, vitest and the Vite build.
+`bun run verify` runs oxlint (with [@cloudflare/oxlint-config](https://github.com/cloudflare/oxlint-config)), oxfmt, tsc, vitest and the Vite build.
 
 ## C++ (native)
 

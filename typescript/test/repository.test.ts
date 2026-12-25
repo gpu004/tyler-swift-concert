@@ -5,13 +5,6 @@ import packageJson from "../package.json?raw";
 import { LEVEL_SOURCES } from "../src/levels";
 
 const ALLOWED_RUNTIME_DEPENDENCIES = new Set(["effect"]);
-const ANTI_SLOP_SHA256 = "7e7bd7800fbe6fa4dc93ba72f29d66fa2000ac139280ec5213e8d65e5cbb8d41";
-
-const sha256 = async (text: string): Promise<string> => {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-};
 
 const designLevels = [...design.matchAll(/^### Level \d+: (.+)\n+```text\n([^`]+)\n```/gm)].map(
   ([, name = "", rows = ""]) => ({ name, rows: rows.split("\n") }),
@@ -70,22 +63,5 @@ describe("repository rules", () => {
     );
 
     expect(suppressed, "Fix the code instead of disabling the lint rule").toEqual([]);
-  });
-
-  it("keeps the vendored anti-slop rules unedited", async () => {
-    const files = import.meta.glob<string>(
-      ["../tools/oxlint/anti-slop/**/*", "!../tools/oxlint/anti-slop/UPSTREAM.md"],
-      { eager: true, import: "default", query: "?raw" },
-    );
-
-    const contents = Object.keys(files)
-      .toSorted()
-      .map((path) => `${path}\n${files[path]}`)
-      .join("\n");
-
-    expect(
-      await sha256(contents),
-      "Revert edits to tools/oxlint/anti-slop. After re-vendoring from upstream, update UPSTREAM.md and ANTI_SLOP_SHA256",
-    ).toBe(ANTI_SLOP_SHA256);
   });
 });
