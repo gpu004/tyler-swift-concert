@@ -15,13 +15,11 @@ jobs:
         working-directory: typescript
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: typescript/package-lock.json
-      - run: npm ci
-      - run: npm run verify
+          bun-version-file: typescript/package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run verify
 
   cpp:
     runs-on: ubuntu-latest

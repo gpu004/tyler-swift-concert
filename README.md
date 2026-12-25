@@ -15,15 +15,17 @@ All textures and sprites are generated procedurally; there are no image assets.
 
 ## TypeScript (browser)
 
+Requires [Bun](https://bun.sh).
+
 ```sh
 cd typescript
-npm ci
-npm run dev
+bun install --frozen-lockfile
+bun run dev
 ```
 
 Open the printed URL, click the canvas to capture the mouse, press Enter. `?level=2` or `?level=3` starts on a later floor.
 
-`npm run verify` runs oxlint (with [@cloudflare/oxlint-config](https://github.com/cloudflare/oxlint-config) and vendored [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) rules), oxfmt, tsc, vitest and the Vite build.
+`bun run verify` runs oxlint (with [@cloudflare/oxlint-config](https://github.com/cloudflare/oxlint-config) and vendored [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) rules), oxfmt, tsc, vitest and the Vite build.
 
 ## C++ (native)
 
