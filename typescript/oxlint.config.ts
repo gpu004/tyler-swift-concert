@@ -41,6 +41,7 @@ export default defineConfig({
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
     "oxc/no-accumulating-spread": "error",
+    "vitest/no-standalone-expect": ["error", { additionalTestBlockFunctions: ["it.effect"] }],
   },
   env: {
     browser: true,

@@ -1,3 +1,4 @@
+import { Result, Schema } from "effect";
 import { LEVEL_SIZE } from "./config";
 
 export type Tile = "concrete" | "cubicle" | "glass" | "whiteboard" | "door" | "exit" | "floor";
@@ -189,63 +190,85 @@ const KNOWN_SYMBOLS = new Set([
   "f",
 ]);
 
-export const parseLevel = (source: LevelSource): Level => {
-  if (source.rows.length !== LEVEL_SIZE) {
-    throw new Error(`${source.name}: expected ${LEVEL_SIZE} rows, got ${source.rows.length}`);
-  }
+export class InvalidLevel extends Schema.TaggedError<InvalidLevel>()("Levels.InvalidLevel", {
+  level: Schema.String,
+  reason: Schema.String,
+}) {}
 
-  const tiles: Array<Array<Tile>> = [];
-  const enemies: Array<Spawn<EnemyKind>> = [];
-  const pickups: Array<Spawn<PickupKind>> = [];
-  let playerX = -1;
-  let playerY = -1;
-
-  for (const [y, row] of source.rows.entries()) {
-    if (row.length !== LEVEL_SIZE) {
-      throw new Error(`${source.name}: row ${y} has ${row.length} columns`);
+export const parseLevel = (source: LevelSource): Result.Result<Level, InvalidLevel> =>
+  Result.gen(function* () {
+    if (source.rows.length !== LEVEL_SIZE) {
+      return yield* Result.fail(
+        new InvalidLevel({
+          level: source.name,
+          reason: `expected ${LEVEL_SIZE} rows, got ${source.rows.length}`,
+        }),
+      );
     }
 
-    const tileRow: Array<Tile> = [];
+    const tiles: Array<Array<Tile>> = [];
+    const enemies: Array<Spawn<EnemyKind>> = [];
+    const pickups: Array<Spawn<PickupKind>> = [];
+    let playerX = -1;
+    let playerY = -1;
 
-    for (const [x, symbol] of Array.from(row).entries()) {
-      if (!KNOWN_SYMBOLS.has(symbol)) {
-        throw new Error(`${source.name}: unknown symbol "${symbol}" at ${x},${y}`);
+    for (const [y, row] of source.rows.entries()) {
+      if (row.length !== LEVEL_SIZE) {
+        return yield* Result.fail(
+          new InvalidLevel({ level: source.name, reason: `row ${y} has ${row.length} columns` }),
+        );
       }
 
-      tileRow.push(tileFor(symbol));
-      const enemy = enemyFor(symbol);
-      const pickup = pickupFor(symbol);
+      const tileRow: Array<Tile> = [];
 
-      if (enemy !== null) {
-        enemies.push({ kind: enemy, x: x + 0.5, y: y + 0.5 });
+      for (const [x, symbol] of Array.from(row).entries()) {
+        if (!KNOWN_SYMBOLS.has(symbol)) {
+          return yield* Result.fail(
+            new InvalidLevel({
+              level: source.name,
+              reason: `unknown symbol "${symbol}" at ${x},${y}`,
+            }),
+          );
+        }
+
+        tileRow.push(tileFor(symbol));
+        const enemy = enemyFor(symbol);
+        const pickup = pickupFor(symbol);
+
+        if (enemy !== null) {
+          enemies.push({ kind: enemy, x: x + 0.5, y: y + 0.5 });
+        }
+
+        if (pickup !== null) {
+          pickups.push({ kind: pickup, x: x + 0.5, y: y + 0.5 });
+        }
+
+        if (symbol === "P") {
+          playerX = x + 0.5;
+          playerY = y + 0.5;
+        }
       }
 
-      if (pickup !== null) {
-        pickups.push({ kind: pickup, x: x + 0.5, y: y + 0.5 });
-      }
-
-      if (symbol === "P") {
-        playerX = x + 0.5;
-        playerY = y + 0.5;
-      }
+      tiles.push(tileRow);
     }
 
-    tiles.push(tileRow);
-  }
+    if (playerX < 0) {
+      return yield* Result.fail(
+        new InvalidLevel({ level: source.name, reason: `missing player start` }),
+      );
+    }
 
-  if (playerX < 0) {
-    throw new Error(`${source.name}: missing player start`);
-  }
+    return {
+      name: source.name,
+      exitName: source.exitName,
+      tiles,
+      playerX,
+      playerY,
+      enemies,
+      pickups,
+    };
+  });
 
-  return {
-    name: source.name,
-    exitName: source.exitName,
-    tiles,
-    playerX,
-    playerY,
-    enemies,
-    pickups,
-  };
-};
-
-export const LEVELS: ReadonlyArray<Level> = LEVEL_SOURCES.map(parseLevel);
+export const LEVELS: ReadonlyArray<Level> = Result.getOrThrow(
+  Result.all(LEVEL_SOURCES.map(parseLevel)),
+);

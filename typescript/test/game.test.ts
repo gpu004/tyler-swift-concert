@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
+import { Result } from "effect";
 import { CLOCK_START_MINUTES, CONCERT_START_MINUTES, LEVEL_SIZE } from "../src/config";
 import {
   castRay,
@@ -10,7 +11,7 @@ import {
   update,
 } from "../src/game";
 import type { Game, Input } from "../src/game";
-import { LEVEL_SOURCES, LEVELS, parseLevel } from "../src/levels";
+import { InvalidLevel, LEVEL_SOURCES, LEVELS, parseLevel } from "../src/levels";
 
 const playing = (level = 0): Game => {
   const game = createGame(level);
@@ -48,7 +49,7 @@ const facingIntern = (game: Game, distance: number): void => {
 describe("levels", () => {
   it("parses every level to a closed 24x24 grid with one start and one exit", () => {
     for (const source of LEVEL_SOURCES) {
-      const level = parseLevel(source);
+      const level = Result.getOrThrow(parseLevel(source));
       const symbols = source.rows.join("");
       expect(level.tiles).toHaveLength(LEVEL_SIZE);
       expect(level.tiles.every((row) => row.length === LEVEL_SIZE)).toBe(true);
@@ -67,8 +68,9 @@ describe("levels", () => {
   });
 
   it("rejects malformed rows", () => {
-    expect(() => parseLevel({ name: "bad", exitName: "exit", rows: ["###"] })).toThrow(
-      "bad: expected 24 rows, got 1",
+    const result = parseLevel({ name: "bad", exitName: "exit", rows: ["###"] });
+    expect(result).toEqual(
+      Result.fail(new InvalidLevel({ level: "bad", reason: "expected 24 rows, got 1" })),
     );
   });
 

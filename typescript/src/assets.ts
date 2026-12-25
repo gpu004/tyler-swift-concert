@@ -1,3 +1,5 @@
+import { Context, Effect, Layer } from "effect";
+import { offscreenCanvas } from "./canvas";
 import type { EnemyKind, PickupKind, Tile } from "./levels";
 
 export const TEXTURE_SIZE = 64;
@@ -14,12 +16,14 @@ export type EnemyPose = "walk0" | "walk1" | "attack" | "dead";
 
 export type SpriteName = `${EnemyKind}-${EnemyPose}` | PickupKind | "memo";
 
-export interface Assets {
+export interface Pictures {
   readonly walls: ReadonlyMap<WallTexture, Picture>;
   readonly carpet: Picture;
   readonly ceiling: Picture;
   readonly sprites: ReadonlyMap<SpriteName, Picture>;
 }
+
+export class Assets extends Context.Service<Assets, Pictures>()("Assets.Service") {}
 
 type Painter = (context: OffscreenCanvasRenderingContext2D, random: () => number) => void;
 
@@ -35,20 +39,20 @@ const seeded = (seed: number): (() => number) => {
   };
 };
 
-const paint = (width: number, height: number, seed: number, painter: Painter): Picture => {
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext("2d");
-
-  if (context === null) {
-    throw new Error("2D canvas is not available");
-  }
-
+const paint = Effect.fn("Assets.paint")(function* (
+  width: number,
+  height: number,
+  seed: number,
+  painter: Painter,
+) {
+  const { context } = yield* offscreenCanvas(width, height);
   context.imageSmoothingEnabled = false;
   painter(context, seeded(seed));
   const data = context.getImageData(0, 0, width, height).data;
+  const picture: Picture = { width, height, pixels: new Uint32Array(data.buffer) };
 
-  return { width, height, pixels: new Uint32Array(data.buffer) };
-};
+  return picture;
+});
 
 const noise = (
   context: OffscreenCanvasRenderingContext2D,
@@ -524,35 +528,38 @@ const ENEMY_KINDS: ReadonlyArray<EnemyKind> = ["intern", "manager", "hr", "ceo"]
 const POSES: ReadonlyArray<EnemyPose> = ["walk0", "walk1", "attack", "dead"];
 const PICKUP_KINDS: ReadonlyArray<PickupKind> = ["coffee", "staples", "keycard", "bracelet"];
 
-export const createAssets = (): Assets => {
-  const walls = new Map<WallTexture, Picture>([
-    ["concrete", paint(64, 64, 1, paintConcrete)],
-    ["cubicle", paint(64, 64, 2, paintCubicle)],
-    ["glass", paint(64, 64, 3, paintGlass)],
-    ["whiteboard", paint(64, 64, 4, paintWhiteboard)],
-    ["door", paint(64, 64, 5, paintDoor)],
-    ["elevator", paint(64, 64, 6, paintElevator)],
-    ["street", paint(64, 64, 7, paintStreet)],
-  ]);
+export const assetsLayer = Layer.effect(
+  Assets,
+  Effect.gen(function* () {
+    const walls = new Map<WallTexture, Picture>([
+      ["concrete", yield* paint(64, 64, 1, paintConcrete)],
+      ["cubicle", yield* paint(64, 64, 2, paintCubicle)],
+      ["glass", yield* paint(64, 64, 3, paintGlass)],
+      ["whiteboard", yield* paint(64, 64, 4, paintWhiteboard)],
+      ["door", yield* paint(64, 64, 5, paintDoor)],
+      ["elevator", yield* paint(64, 64, 6, paintElevator)],
+      ["street", yield* paint(64, 64, 7, paintStreet)],
+    ]);
 
-  const sprites = new Map<SpriteName, Picture>();
+    const sprites = new Map<SpriteName, Picture>();
 
-  for (const kind of ENEMY_KINDS) {
-    for (const pose of POSES) {
-      sprites.set(`${kind}-${pose}`, paint(64, 64, 10, paintPerson(kind, pose)));
+    for (const kind of ENEMY_KINDS) {
+      for (const pose of POSES) {
+        sprites.set(`${kind}-${pose}`, yield* paint(64, 64, 10, paintPerson(kind, pose)));
+      }
     }
-  }
 
-  for (const kind of PICKUP_KINDS) {
-    sprites.set(kind, paint(64, 64, 20, PICKUP_PAINTERS[kind]));
-  }
+    for (const kind of PICKUP_KINDS) {
+      sprites.set(kind, yield* paint(64, 64, 20, PICKUP_PAINTERS[kind]));
+    }
 
-  sprites.set("memo", paint(64, 64, 30, paintMemo));
+    sprites.set("memo", yield* paint(64, 64, 30, paintMemo));
 
-  return {
-    walls,
-    carpet: paint(64, 64, 8, paintCarpet),
-    ceiling: paint(64, 64, 9, paintCeiling),
-    sprites,
-  };
-};
+    return Assets.of({
+      walls,
+      carpet: yield* paint(64, 64, 8, paintCarpet),
+      ceiling: yield* paint(64, 64, 9, paintCeiling),
+      sprites,
+    });
+  }),
+);

@@ -1,3 +1,4 @@
+import { Context, Effect, Layer, Option, Ref, Schema } from "effect";
 import type { SoundCue } from "./game";
 
 interface Tone {
@@ -35,40 +36,91 @@ const TONES: Readonly<Record<SoundCue, ReadonlyArray<Tone>>> = {
   lose: [{ wave: "sawtooth", from: 300, to: 60, seconds: 1, volume: 0.12 }],
 };
 
-export interface Audio {
-  readonly resume: () => void;
-  readonly play: (cue: SoundCue) => void;
+export class AudioUnavailable extends Schema.TaggedError<AudioUnavailable>()(
+  "GameAudio.Unavailable",
+  {
+    cause: Schema.Defect(),
+  },
+) {}
+
+export interface Interface {
+  readonly resume: () => Effect.Effect<void, AudioUnavailable>;
+  readonly play: (cue: SoundCue) => Effect.Effect<void>;
 }
 
-export const createAudio = (): Audio => {
-  let context: AudioContext | null = null;
+export class GameAudio extends Context.Service<GameAudio, Interface>()("GameAudio.Service") {}
 
-  const resume = (): void => {
-    context ??= new AudioContext();
-    void context.resume();
-  };
+const schedule = (context: AudioContext, cue: SoundCue): void => {
+  const now = context.currentTime;
 
-  const play = (cue: SoundCue): void => {
-    if (context === null) {
-      return;
-    }
-
-    const now = context.currentTime;
-
-    for (const [index, tone] of TONES[cue].entries()) {
-      const start = now + index * 0.07;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = tone.wave;
-      oscillator.frequency.setValueAtTime(tone.from, start);
-      oscillator.frequency.exponentialRampToValueAtTime(tone.to, start + tone.seconds);
-      gain.gain.setValueAtTime(tone.volume, start);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + tone.seconds);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(start + tone.seconds);
-    }
-  };
-
-  return { resume, play };
+  for (const [index, tone] of TONES[cue].entries()) {
+    const start = now + index * 0.07;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = tone.wave;
+    oscillator.frequency.setValueAtTime(tone.from, start);
+    oscillator.frequency.exponentialRampToValueAtTime(tone.to, start + tone.seconds);
+    gain.gain.setValueAtTime(tone.volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + tone.seconds);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + tone.seconds);
+  }
 };
+
+export const audioLayer = Layer.effect(
+  GameAudio,
+  Effect.gen(function* () {
+    const opened = yield* Ref.make(Option.none<AudioContext>());
+
+    yield* Effect.addFinalizer(() =>
+      Effect.flatMap(
+        Ref.get(opened),
+        Option.match({
+          onNone: () => Effect.void,
+          onSome: (context) => Effect.promise(() => context.close()),
+        }),
+      ),
+    );
+
+    const open = Effect.gen(function* () {
+      const current = yield* Ref.get(opened);
+
+      if (Option.isSome(current)) {
+        return current.value;
+      }
+
+      const context = yield* Effect.try({
+        try: () => new AudioContext(),
+        catch: (cause) => new AudioUnavailable({ cause }),
+      });
+
+      yield* Ref.set(opened, Option.some(context));
+
+      return context;
+    });
+
+    const resume = Effect.fn("GameAudio.resume")(function* () {
+      const context = yield* open;
+
+      if (context.state === "running") {
+        return;
+      }
+
+      yield* Effect.tryPromise({
+        try: () => context.resume(),
+        catch: (cause) => new AudioUnavailable({ cause }),
+      });
+    });
+
+    const play = Effect.fn("GameAudio.play")(function* (cue: SoundCue) {
+      const current = yield* Ref.get(opened);
+
+      if (Option.isSome(current)) {
+        schedule(current.value, cue);
+      }
+    });
+
+    return GameAudio.of({ resume, play });
+  }),
+);

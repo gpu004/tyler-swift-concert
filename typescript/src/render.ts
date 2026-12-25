@@ -1,4 +1,4 @@
-import type { Assets, Picture, SpriteName, WallTexture } from "./assets";
+import type { Pictures, Picture, SpriteName, WallTexture } from "./assets";
 import { FIELD_OF_VIEW, VIEW_HEIGHT, VIEW_WIDTH } from "./config";
 import { doorAt, tileAt } from "./game";
 import type { Enemy, Game } from "./game";
@@ -55,7 +55,7 @@ const wallTextureFor = (game: Game, tile: Tile): WallTexture => {
   }
 };
 
-const drawFloorAndCeiling = (game: Game, assets: Assets, frame: Frame): void => {
+const drawFloorAndCeiling = (game: Game, assets: Pictures, frame: Frame): void => {
   const { player } = game;
   const dirX = Math.cos(player.angle);
   const dirY = Math.sin(player.angle);
@@ -87,7 +87,7 @@ const drawFloorAndCeiling = (game: Game, assets: Assets, frame: Frame): void => 
   }
 };
 
-const drawWalls = (game: Game, assets: Assets, frame: Frame): void => {
+const drawWalls = (game: Game, assets: Pictures, frame: Frame): void => {
   const { player } = game;
   const dirX = Math.cos(player.angle);
   const dirY = Math.sin(player.angle);
@@ -225,7 +225,7 @@ const collectBillboards = (game: Game): Array<Billboard> => {
   return billboards;
 };
 
-const drawBillboards = (game: Game, assets: Assets, frame: Frame): void => {
+const drawBillboards = (game: Game, assets: Pictures, frame: Frame): void => {
   const { player } = game;
   const dirX = Math.cos(player.angle);
   const dirY = Math.sin(player.angle);
@@ -285,7 +285,7 @@ const drawBillboards = (game: Game, assets: Assets, frame: Frame): void => {
   }
 };
 
-export const renderView = (game: Game, assets: Assets, frame: Frame): void => {
+export const renderView = (game: Game, assets: Pictures, frame: Frame): void => {
   drawFloorAndCeiling(game, assets, frame);
   drawWalls(game, assets, frame);
   drawBillboards(game, assets, frame);

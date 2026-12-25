@@ -8,7 +8,7 @@ The same game is implemented twice, from the shared spec in [DESIGN.md](DESIGN.m
 
 | Folder | Stack | Runs in |
 | --- | --- | --- |
-| [`typescript/`](typescript/) | TypeScript, Vite, canvas raycaster, Web Audio, Cloudflare oxlint rules | Browser only |
+| [`typescript/`](typescript/) | TypeScript, [Effect](https://effect.website), Vite, canvas raycaster, Web Audio, Cloudflare oxlint rules | Browser only |
 | [`cpp/`](cpp/) | C++20, CMake, SDL2 | Native desktop |
 
 All textures and sprites are generated procedurally; there are no image assets.

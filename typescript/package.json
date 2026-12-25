@@ -15,8 +15,12 @@
     "test": "vitest run",
     "verify": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run build"
   },
+  "dependencies": {
+    "effect": "^4.2.1"
+  },
   "devDependencies": {
     "@cloudflare/oxlint-config": "^0.3.0",
+    "@effect/vitest": "^4.2.1",
     "@oxlint/plugins": "^1.88.0",
     "oxfmt": "^0.73.0",
     "oxlint": "^1.98.0",

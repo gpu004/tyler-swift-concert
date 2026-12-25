@@ -111,9 +111,9 @@ const drawKeyboard = (context: Context, game: Game): void => {
   context.restore();
 };
 
-const drawFace = (context: Context, game: Game, x: number, y: number): void => {
+const drawFace = (context: Context, game: Game, x: number, y: number, now: number): void => {
   const health = game.player.health / PLAYER_MAX_HEALTH;
-  const look = Math.round(Math.sin(performance.now() / 700) * 3);
+  const look = Math.round(Math.sin(now / 700) * 3);
   context.fillStyle = "#1a141e";
   context.fillRect(x, y, 84, BAR_HEIGHT - 12);
   context.fillStyle = health > 0.3 ? "#f1c27d" : "#e5a46a";
@@ -172,7 +172,7 @@ const panel = (
   context.textAlign = "left";
 };
 
-const drawStatusBar = (context: Context, game: Game): void => {
+const drawStatusBar = (context: Context, game: Game, now: number): void => {
   const { player } = game;
   const left = minutesLeft(game);
   const gradient = context.createLinearGradient(0, STATUS_BAR_TOP, 0, SCREEN_HEIGHT);
@@ -192,7 +192,7 @@ const drawStatusBar = (context: Context, game: Game): void => {
     120,
     player.hasKeycard ? PINK : "#6d6175",
   );
-  drawFace(context, game, 452, STATUS_BAR_TOP + 6);
+  drawFace(context, game, 452, STATUS_BAR_TOP + 6, now);
   panel(
     context,
     "CLOCK",
@@ -232,7 +232,7 @@ const drawCrosshair = (context: Context): void => {
   context.fillRect(VIEW_CENTER_X - 1, VIEW_CENTER_Y + 4, 2, 8);
 };
 
-export const drawPlayHud = (context: Context, game: Game, locked: boolean): void => {
+export const drawPlayHud = (context: Context, game: Game, locked: boolean, now: number): void => {
   drawOverlayFlashes(context, game);
   drawCrosshair(context);
 
@@ -256,16 +256,16 @@ export const drawPlayHud = (context: Context, game: Game, locked: boolean): void
     );
   }
 
-  drawStatusBar(context, game);
+  drawStatusBar(context, game, now);
 };
 
-const backdrop = (context: Context, hue: string): void => {
+const backdrop = (context: Context, hue: string, now: number): void => {
   const gradient = context.createLinearGradient(0, 0, 0, SCREEN_HEIGHT);
   gradient.addColorStop(0, hue);
   gradient.addColorStop(1, "#0b0710");
   context.fillStyle = gradient;
   context.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-  const time = performance.now() / 1000;
+  const time = now / 1000;
 
   for (let beam = 0; beam < 5; beam += 1) {
     const sway = Math.sin(time * 0.7 + beam * 1.3) * 120;
@@ -301,8 +301,8 @@ const drawSkyline = (context: Context): void => {
   }
 };
 
-const drawTitle = (context: Context): void => {
-  backdrop(context, "#3a1047");
+const drawTitle = (context: Context, now: number): void => {
+  backdrop(context, "#3a1047", now);
   drawSkyline(context);
   centered(context, "ESCAPE THE OFFICE", 150, "bold 72px monospace", PINK);
   centered(
@@ -335,14 +335,14 @@ const drawTitle = (context: Context): void => {
     "#d6cce0",
   );
 
-  if (Math.floor(performance.now() / 500) % 2 === 0) {
+  if (Math.floor(now / 500) % 2 === 0) {
     centered(context, "PRESS ENTER", 440, "bold 34px monospace", "#7cf29c");
   }
 };
 
-const drawWin = (context: Context, game: Game): void => {
+const drawWin = (context: Context, game: Game, now: number): void => {
   const spare = Math.max(0, minutesLeft(game));
-  backdrop(context, "#4a0f3a");
+  backdrop(context, "#4a0f3a", now);
   drawSkyline(context);
   centered(context, "YOU MADE IT!", 140, "bold 80px monospace", PINK);
   centered(context, `Arrived at ${formatClock(game.minutes)}`, 220, "bold 28px monospace", "#fff");
@@ -352,8 +352,8 @@ const drawWin = (context: Context, game: Game): void => {
   centered(context, "Press Enter to clock in again", 460, "bold 22px monospace", "#7cf29c");
 };
 
-const drawLose = (context: Context, game: Game): void => {
-  backdrop(context, "#3b0d0d");
+const drawLose = (context: Context, game: Game, now: number): void => {
+  backdrop(context, "#3b0d0d", now);
   centered(context, "GAME OVER", 160, "bold 80px monospace", RED);
   centered(context, game.lossReason, 240, "bold 30px monospace", "#fff");
   centered(
@@ -386,16 +386,16 @@ const drawPaused = (context: Context): void => {
   );
 };
 
-export const drawScreen = (context: Context, game: Game): void => {
+export const drawScreen = (context: Context, game: Game, now: number): void => {
   switch (game.screen) {
     case "title":
-      drawTitle(context);
+      drawTitle(context, now);
       break;
     case "won":
-      drawWin(context, game);
+      drawWin(context, game, now);
       break;
     case "lost":
-      drawLose(context, game);
+      drawLose(context, game, now);
       break;
     case "paused":
       drawPaused(context);
