@@ -97,7 +97,9 @@ const buildTable = (): Uint32Array => {
 };
 
 const TABLE = buildTable();
-const OFFSETS = Int32Array.from(BAYER, (step) => Math.round(((step + 0.5) / 16 - 0.5) * DITHER_SPREAD));
+const OFFSETS = Int32Array.from(BAYER, (step) =>
+  Math.round(((step + 0.5) / 16 - 0.5) * DITHER_SPREAD),
+);
 
 const clampLevel = (value: number): number => (value < 0 ? 0 : value > 255 ? 31 : value >> 3);
 

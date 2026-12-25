@@ -47,7 +47,7 @@ const GLYPHS: ReadonlyMap<string, ReadonlyArray<number>> = new Map([
   ["/", [1, 2, 2, 4, 8, 8, 16]],
   ["%", [25, 26, 2, 4, 8, 11, 19]],
   ["?", [14, 17, 1, 6, 4, 0, 4]],
-  ["\"", [10, 10, 0, 0, 0, 0, 0]],
+  ['"', [10, 10, 0, 0, 0, 0, 0]],
   ["(", [2, 4, 8, 8, 8, 4, 2]],
   [")", [8, 4, 2, 2, 2, 4, 8]],
   ["*", [0, 21, 14, 31, 14, 21, 0]],
@@ -59,8 +59,6 @@ const GLYPHS: ReadonlyMap<string, ReadonlyArray<number>> = new Map([
 
 const COLUMNS = 5;
 const ROWS = 7;
-
-export const GLYPH_HEIGHT = ROWS;
 
 const advanceFor = (letter: string): number => (letter === " " ? 4 : COLUMNS + 1);
 

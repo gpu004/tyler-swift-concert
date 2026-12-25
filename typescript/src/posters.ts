@@ -1,12 +1,4 @@
-import {
-  brickWall,
-  dottedRule,
-  fill,
-  halftone,
-  paperCard,
-  stampMark,
-  wrapText,
-} from "./cards";
+import { brickWall, dottedRule, fill, halftone, paperCard, stampMark, wrapText } from "./cards";
 import type { Context } from "./cards";
 import { VIEW_HEIGHT, VIEW_WIDTH } from "./config";
 import { drawPoster, drawText } from "./font";
@@ -56,10 +48,10 @@ const drawTitle = (context: Context, game: Game, art: PosterArt, now: number): v
   fill(context, GOLD, 17, 15, 290, 13);
   drawText(context, "SYNERGY CORP PRESENTS - ONE NIGHT ONLY", 162, 18, INK, "center");
   halftone(context, GOLD, 214, 168, 88);
-  context.drawImage(art.flying, 96, 58 + Math.round(Math.sin(now / 420) * 3));
   drawPoster(context, "ESCAPE", 24, 34, 5, RED, INK);
   drawPoster(context, "THE", 24, 114, 2, INK, SAND);
   drawPoster(context, "OFFICE", 24, 150, 3, INK, GOLD);
+  context.drawImage(art.flying, 118, 17 + Math.round(Math.sin(now / 420) * 3));
   dottedRule(context, 20, 240, 284);
   drawText(context, "It's 6:30. The Taylor Swift concert is at 8:00.", 24, 247, INK);
   drawText(context, "Soften them up. Launch them. Win back time.", 24, 260, RED);
@@ -139,7 +131,14 @@ const drawConcert = (context: Context, now: number): void => {
     context.fill();
     context.fillRect(x, y + 5, 14, 70);
     context.fillRect(x + 12 + wave / 2, y - 16, 3, 24);
-    fill(context, [PINK, AQUA, GOLD, PAPER][(person + Math.floor(time * 3)) % 4] ?? PINK, x + 11 + wave, y - 19, 5, 4);
+    fill(
+      context,
+      [PINK, AQUA, GOLD, PAPER][(person + Math.floor(time * 3)) % 4] ?? PINK,
+      x + 11 + wave,
+      y - 19,
+      5,
+      4,
+    );
   }
 
   for (let piece = 0; piece < 110; piece += 1) {
@@ -180,7 +179,7 @@ const drawWin = (context: Context, game: Game, now: number, since: number): void
 
   if (since > 1) {
     const slam = Math.max(0, 1.12 - since) * 8;
-    stampMark(context, seats, 300, 140, 2 + Math.round(slam), -0.2);
+    stampMark(context, seats, 388, 50, 2 + Math.round(slam), -0.2);
   }
 
   enterTicket(context, "ENTER: CLOCK IN AGAIN", 240, 208, now);

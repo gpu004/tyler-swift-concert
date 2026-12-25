@@ -1,6 +1,6 @@
 import { MAX_FRAME_SECONDS } from "../src/config";
 import { createGame, update } from "../src/game";
-import type { Game } from "../src/game";
+import type { Game } from "../src/state";
 import { createWatcher } from "./checks";
 import type { CheckName, Finding } from "./checks";
 import { nextInput } from "./commands";

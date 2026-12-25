@@ -234,6 +234,7 @@ export interface Game {
   hitstop: number;
   scare: number;
   barkGap: number;
+  grace: number;
   pityTimer: number;
   learnedLaunch: boolean;
   score: number;
@@ -294,7 +295,7 @@ export const ENEMY_STATS: Readonly<Record<EnemyKind, EnemyStats>> = {
     keepsDistance: false,
     hitRadius: 0.4,
     knockback: 1,
-    koMinutes: 1,
+    koMinutes: 1 / 4,
     points: 100,
     drop: "staples",
   },
@@ -311,7 +312,7 @@ export const ENEMY_STATS: Readonly<Record<EnemyKind, EnemyStats>> = {
     keepsDistance: false,
     hitRadius: 0.4,
     knockback: 0.7,
-    koMinutes: 2,
+    koMinutes: 1 / 2,
     points: 250,
     drop: "confetti",
   },
@@ -328,13 +329,13 @@ export const ENEMY_STATS: Readonly<Record<EnemyKind, EnemyStats>> = {
     keepsDistance: true,
     hitRadius: 0.4,
     knockback: 1,
-    koMinutes: 2,
+    koMinutes: 1 / 2,
     points: 200,
     drop: "coffee",
   },
   ceo: {
     name: "CEO",
-    health: 600,
+    health: 900,
     speed: 2.6,
     meleeDamage: 18,
     meleeCooldown: 1,
@@ -345,7 +346,7 @@ export const ENEMY_STATS: Readonly<Record<EnemyKind, EnemyStats>> = {
     keepsDistance: false,
     hitRadius: 0.5,
     knockback: 0.1,
-    koMinutes: 5,
+    koMinutes: 3,
     points: 2000,
     drop: "keycard",
   },

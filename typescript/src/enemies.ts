@@ -288,13 +288,7 @@ const updateCharge = (
   }
 };
 
-const updateCeo = (
-  game: Game,
-  enemy: Enemy,
-  distance: number,
-  sees: boolean,
-  dt: number,
-): void => {
+const updateCeo = (game: Game, enemy: Enemy, distance: number, sees: boolean, dt: number): void => {
   const { ceo } = game;
   ceo.shield = Math.max(0, ceo.shield - dt);
   ceo.crashed = Math.max(0, ceo.crashed - dt);
@@ -311,8 +305,12 @@ const updateCeo = (
 const separate = (game: Game): void => {
   const active = game.enemies.filter((enemy) => enemy.awake && !enemy.dead);
 
-  for (const [index, enemy] of active.entries()) {
-    for (const other of active.slice(index + 1)) {
+  for (const other of active) {
+    for (const enemy of active) {
+      if (enemy === other) {
+        break;
+      }
+
       const offsetX = other.x - enemy.x;
       const offsetY = other.y - enemy.y;
       const distance = Math.hypot(offsetX, offsetY);
@@ -363,7 +361,7 @@ export const updateEnemies = (game: Game, dt: number): void => {
     const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
     const sees = distance < SIGHT_RANGE && hasLineOfSight(game, enemy, player);
 
-    if (!enemy.awake && sees) {
+    if (!enemy.awake && sees && game.grace <= 0) {
       wakeUp(game, enemy);
     }
 

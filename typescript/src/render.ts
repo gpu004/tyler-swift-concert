@@ -155,7 +155,8 @@ interface Surface {
 }
 
 const vistaFor = ({ game, floor }: Scene): Picture => {
-  const spent = (game.minutes - CLOCK_START_MINUTES) / (CONCERT_START_MINUTES - CLOCK_START_MINUTES);
+  const spent =
+    (game.minutes - CLOCK_START_MINUTES) / (CONCERT_START_MINUTES - CLOCK_START_MINUTES);
   const phase = Math.min(SKY_PHASES - 1, Math.max(0, Math.floor(spent * SKY_PHASES)));
   const beam = Math.floor(game.time * 4) % BEAM_FRAMES;
 
@@ -174,9 +175,7 @@ const decalFor = ({ game, assets }: Scene, spot: number): Decal | null => {
 
   const picture = assets.notices[spot - 2];
 
-  return picture === undefined
-    ? null
-    : { picture, left: 0.25, top: 0.1, width: 0.46, height: 0.5 };
+  return picture === undefined ? null : { picture, left: 0.25, top: 0.1, width: 0.46, height: 0.5 };
 };
 
 const concreteSurface = (
@@ -235,8 +234,7 @@ const surfaceFor = (
       return plain(floor.whiteboard);
     case "secret":
       return plain(floor.secret);
-    case "concrete":
-    case "floor":
+    default:
       return concreteSurface(scene, mapX, mapY, vertical, flipped);
   }
 };
@@ -406,8 +404,8 @@ const enemyBillboard = (game: Game, enemy: Enemy): Billboard => {
     sprite: `${enemy.kind}${enemy.look}-${poseOf(game, enemy)}`,
     size: enemy.kind === "ceo" ? 1 : 0.88,
     lift: enemy.flight > 0 ? 0.12 + Math.sin((enemy.flight / 0.7) * Math.PI) * 0.16 : 0,
-    flash: enemy.hurtTimer > 0.06 ? 0.75 : shielded || throbbing ? 0.4 : 0,
-    ink: shielded ? GOLD_INK : enemy.hurtTimer > 0.06 ? PAPER_INK : RED_INK,
+    flash: enemy.hurtTimer > 0.11 ? 0.75 : shielded || throbbing ? 0.4 : 0,
+    ink: shielded ? GOLD_INK : enemy.hurtTimer > 0.11 ? PAPER_INK : RED_INK,
   };
 };
 
@@ -463,7 +461,13 @@ const collectBillboards = (game: Game): Array<Billboard> => {
 
 const BEAM_WIDTH = 0.42;
 
-const drawBeam = (scene: Scene, ink: number, center: number, scale: number, depth: number): void => {
+const drawBeam = (
+  scene: Scene,
+  ink: number,
+  center: number,
+  scale: number,
+  depth: number,
+): void => {
   const { camera, frame, game } = scene;
   const half = (scale * BEAM_WIDTH) / 2;
   const top = Math.max(0, Math.floor(camera.horizon - scale / 2));
@@ -711,9 +715,9 @@ export const renderView = (game: Game, assets: Pictures, frame: Frame, sway: num
   drawWeapon(scene, sway);
 
   if (game.damageFlash > 0) {
-    drawVignette(frame, RED_INK, game.damageFlash * 5);
+    drawVignette(frame, RED_INK, game.damageFlash * 2.4);
   } else if (game.pickupFlash > 0) {
-    drawVignette(frame, GOLD_INK, game.pickupFlash * 4);
+    drawVignette(frame, GOLD_INK, game.pickupFlash * 1.6);
   }
 
   if (game.retro) {

@@ -1,6 +1,6 @@
 import { expect, it, describe } from "vitest";
 import { createGame, update } from "../src/game";
-import { playBot } from "./bot";
+import { decide } from "../playtest/bot";
 
 const FRAME = 1 / 60;
 
@@ -11,7 +11,7 @@ describe("a full run", () => {
     let last = game.screen;
 
     for (let frame = 0; frame < 60 * 900 && game.screen !== "won"; frame += 1) {
-      update(game, playBot(game), FRAME);
+      update(game, decide(game, "launcher", FRAME), FRAME);
 
       if (game.screen === "lost" && last !== "lost") {
         deaths += 1;

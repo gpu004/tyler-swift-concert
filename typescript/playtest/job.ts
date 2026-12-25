@@ -3,7 +3,8 @@ import type { TestCase } from "@hegeldev/hegel";
 import { arrays, integers, sampledFrom } from "@hegeldev/hegel/generators";
 import { Result } from "effect";
 import { BODY_RADIUS } from "../src/config";
-import { canOccupy, formatClock } from "../src/game";
+import { formatClock } from "../src/game";
+import { canOccupy } from "../src/world";
 import { BOT_STYLES } from "./bot";
 import type { BotStyle } from "./bot";
 import { isCheck } from "./checks";
@@ -53,6 +54,7 @@ const playBot = (style: BotStyle, options: SessionOptions): JobResult => {
     String(game.player.health).padEnd(7),
     String(game.player.staples).padEnd(8),
     String(game.kills).padEnd(6),
+    String(game.launches).padEnd(9),
     (session.frame / options.fps).toFixed(0),
   ].join(" ");
 

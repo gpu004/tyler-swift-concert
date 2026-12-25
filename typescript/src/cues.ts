@@ -10,6 +10,7 @@ type Layer = { readonly delay?: number } & (
 interface Cue {
   readonly layers: ReadonlyArray<Layer>;
   readonly room: number;
+  readonly boost?: number;
   readonly duck?: readonly [depth: number, seconds: number];
 }
 
@@ -34,17 +35,15 @@ const crack = (cutoff: number, seconds: number, volume: number, delay = 0): Laye
 });
 
 const chime = (pitches: ReadonlyArray<number>, gap: number, seconds: number, volume: number) =>
-  pitches.map(
-    (pitch, index): Layer => ({
-      kind: "beep",
-      wave: "triangle",
-      from: pitch,
-      to: pitch,
-      seconds,
-      volume,
-      delay: index * gap,
-    }),
-  );
+  pitches.map((pitch, index): Layer => ({
+    kind: "beep",
+    wave: "triangle",
+    from: pitch,
+    to: pitch,
+    seconds,
+    volume,
+    delay: index * gap,
+  }));
 
 const cheer = (volume: number, seconds: number): ReadonlyArray<Layer> => [
   { kind: "hiss", type: "bandpass", from: 700, to: 1100, q: 1.1, seconds, volume, attack: 0.18 },
@@ -58,19 +57,17 @@ const cheer = (volume: number, seconds: number): ReadonlyArray<Layer> => [
     volume: volume * 0.6,
     attack: 0.12,
   },
-  ...[392, 523, 659].map(
-    (pitch, index): Layer => ({
-      kind: "beep",
-      wave: "sawtooth",
-      from: pitch * 0.85,
-      to: pitch * 1.15,
-      seconds: seconds * 0.7,
-      volume: volume * 0.09,
-      attack: 0.1,
-      cutoff: 1600,
-      delay: index * 0.05,
-    }),
-  ),
+  ...[392, 523, 659].map((pitch, index): Layer => ({
+    kind: "beep",
+    wave: "sawtooth",
+    from: pitch * 0.85,
+    to: pitch * 1.15,
+    seconds: seconds * 0.7,
+    volume: volume * 0.09,
+    attack: 0.1,
+    cutoff: 1600,
+    delay: index * 0.05,
+  })),
 ];
 
 const CUES: Readonly<Record<SoundCue, Cue>> = {
@@ -84,6 +81,7 @@ const CUES: Readonly<Record<SoundCue, Cue>> = {
     room: 0.08,
   },
   keyboard: {
+    boost: 2,
     layers: [
       { kind: "hiss", type: "bandpass", from: 500, to: 1800, seconds: 0.12, volume: 0.25 },
       crack(2600, 0.05, 0.3, 0.07),
@@ -102,9 +100,18 @@ const CUES: Readonly<Record<SoundCue, Cue>> = {
     duck: [0.45, 0.3],
   },
   dash: {
+    boost: 2.2,
     layers: [
       { kind: "hiss", type: "bandpass", from: 400, to: 2600, q: 1.4, seconds: 0.2, volume: 0.5 },
-      { kind: "beep", wave: "sawtooth", from: 90, to: 210, seconds: 0.16, volume: 0.12, cutoff: 900 },
+      {
+        kind: "beep",
+        wave: "sawtooth",
+        from: 90,
+        to: 210,
+        seconds: 0.16,
+        volume: 0.12,
+        cutoff: 900,
+      },
     ],
     room: 0.1,
   },
@@ -128,25 +135,37 @@ const CUES: Readonly<Record<SoundCue, Cue>> = {
     duck: [0.65, 0.6],
   },
   alarm: {
-    layers: [740, 587, 740, 587].map(
-      (pitch, index): Layer => ({
-        kind: "beep",
-        wave: "square",
-        from: pitch,
-        to: pitch,
-        seconds: 0.11,
-        volume: 0.1,
-        cutoff: 2600,
-        delay: index * 0.12,
-      }),
-    ),
+    boost: 2.2,
+    layers: [740, 587, 740, 587].map((pitch, index): Layer => ({
+      kind: "beep",
+      wave: "square",
+      from: pitch,
+      to: pitch,
+      seconds: 0.11,
+      volume: 0.1,
+      cutoff: 2600,
+      delay: index * 0.12,
+    })),
     room: 0.35,
   },
-  combo: { layers: [...cheer(0.36, 1.1), ...chime([988, 1319], 0.07, 0.2, 0.12)], room: 0.3 },
-  secret: { layers: chime([784, 988, 1175, 1568], 0.07, 0.35, 0.17), room: 0.5 },
+  combo: {
+    boost: 1.7,
+    layers: [...cheer(0.36, 1.1), ...chime([988, 1319], 0.07, 0.2, 0.12)],
+    room: 0.3,
+  },
+  secret: { boost: 1.5, layers: chime([784, 988, 1175, 1568], 0.07, 0.35, 0.17), room: 0.5 },
   meow: {
+    boost: 2,
     layers: [
-      { kind: "beep", wave: "sawtooth", from: 520, to: 860, seconds: 0.16, volume: 0.1, cutoff: 2400 },
+      {
+        kind: "beep",
+        wave: "sawtooth",
+        from: 520,
+        to: 860,
+        seconds: 0.16,
+        volume: 0.1,
+        cutoff: 2400,
+      },
       {
         kind: "beep",
         wave: "sawtooth",
@@ -165,7 +184,15 @@ const CUES: Readonly<Record<SoundCue, Cue>> = {
     layers: [
       thump(190, 60, 0.18, 0.6),
       crack(900, 0.12, 0.4),
-      { kind: "beep", wave: "sawtooth", from: 330, to: 110, seconds: 0.28, volume: 0.1, cutoff: 1300 },
+      {
+        kind: "beep",
+        wave: "sawtooth",
+        from: 330,
+        to: 110,
+        seconds: 0.28,
+        volume: 0.1,
+        cutoff: 1300,
+      },
     ],
     room: 0.2,
   },
@@ -220,6 +247,7 @@ const CUES: Readonly<Record<SoundCue, Cue>> = {
     duck: [0.6, 0.5],
   },
   dizzy: {
+    boost: 1.7,
     layers: [
       { kind: "beep", wave: "triangle", from: 1200, to: 600, seconds: 0.14, volume: 0.17 },
       {
@@ -235,22 +263,25 @@ const CUES: Readonly<Record<SoundCue, Cue>> = {
     room: 0.2,
   },
   bark: {
-    layers: [210, 260, 190].map(
-      (pitch, index): Layer => ({
-        kind: "beep",
-        wave: "sawtooth",
-        from: pitch,
-        to: pitch * 1.15,
-        seconds: 0.07,
-        volume: 0.17,
-        cutoff: 1500,
-        delay: index * 0.09,
-      }),
-    ),
+    boost: 2.4,
+    layers: [210, 260, 190].map((pitch, index): Layer => ({
+      kind: "beep",
+      wave: "sawtooth",
+      from: pitch,
+      to: pitch * 1.15,
+      seconds: 0.07,
+      volume: 0.17,
+      cutoff: 1500,
+      delay: index * 0.09,
+    })),
     room: 0.15,
   },
-  phone: { layers: chime([1319, 1760, 1319, 1760], 0.08, 0.08, 0.1), room: 0.1 },
-  banner: { layers: [thump(140, 45, 0.2, 0.7), crack(1000, 0.09, 0.5)], room: 0.3, duck: [0.3, 0.25] },
+  phone: { boost: 2.6, layers: chime([1319, 1760, 1319, 1760], 0.08, 0.08, 0.1), room: 0.1 },
+  banner: {
+    layers: [thump(140, 45, 0.2, 0.7), crack(1000, 0.09, 0.5)],
+    room: 0.3,
+    duck: [0.3, 0.25],
+  },
   charge: {
     layers: [
       {
@@ -275,12 +306,20 @@ const CUES: Readonly<Record<SoundCue, Cue>> = {
     layers: [
       thump(150, 45, 0.2, 0.95),
       crack(600, 0.12, 0.7),
-      { kind: "beep", wave: "sawtooth", from: 240, to: 120, seconds: 0.18, volume: 0.17, cutoff: 1200 },
+      {
+        kind: "beep",
+        wave: "sawtooth",
+        from: 240,
+        to: 120,
+        seconds: 0.18,
+        volume: 0.17,
+        cutoff: 1200,
+      },
     ],
     room: 0.1,
     duck: [0.5, 0.35],
   },
-  pickup: { layers: chime([784, 1175], 0.05, 0.12, 0.17), room: 0.12 },
+  pickup: { boost: 2, layers: chime([784, 1175], 0.05, 0.12, 0.17), room: 0.12 },
   door: {
     layers: [
       { kind: "hiss", type: "bandpass", from: 300, to: 900, q: 2, seconds: 0.22, volume: 0.35 },
@@ -289,20 +328,35 @@ const CUES: Readonly<Record<SoundCue, Cue>> = {
     room: 0.25,
   },
   denied: {
+    boost: 1.6,
     layers: [
       { kind: "beep", wave: "square", from: 165, to: 155, seconds: 0.2, volume: 0.13, cutoff: 900 },
     ],
     room: 0.1,
   },
   memo: {
-    layers: [{ kind: "hiss", type: "bandpass", from: 2600, to: 900, q: 2, seconds: 0.16, volume: 0.35 }],
+    boost: 2.6,
+    layers: [
+      { kind: "hiss", type: "bandpass", from: 2600, to: 900, q: 2, seconds: 0.16, volume: 0.35 },
+    ],
     room: 0.12,
   },
-  level: { layers: [...chime([523, 659, 784], 0.09, 0.4, 0.2), thump(110, 45, 0.3, 0.6)], room: 0.45 },
+  level: {
+    layers: [...chime([523, 659, 784], 0.09, 0.4, 0.2), thump(110, 45, 0.3, 0.6)],
+    room: 0.45,
+  },
   win: { layers: [...cheer(0.7, 3.2), ...chime([523, 659, 784, 1047], 0.1, 0.7, 0.2)], room: 0.6 },
   lose: {
     layers: [
-      { kind: "beep", wave: "sawtooth", from: 330, to: 55, seconds: 0.9, volume: 0.3, cutoff: 1600 },
+      {
+        kind: "beep",
+        wave: "sawtooth",
+        from: 330,
+        to: 55,
+        seconds: 0.9,
+        volume: 0.3,
+        cutoff: 1600,
+      },
       thump(120, 30, 0.6, 0.9),
     ],
     room: 0.5,
@@ -322,12 +376,12 @@ const MUFFLED_CUTOFF = 750;
 const LONGEST_SECONDS = 4.5;
 
 export const playCue = (desk: Desk, cue: SoundCue, at: number, place: Placement): void => {
-  const { layers, room, duck } = CUES[cue];
+  const { layers, room, duck, boost = 1 } = CUES[cue];
   const { context } = desk;
   const input = context.createGain();
   const panner = context.createStereoPanner();
   const send = context.createGain();
-  input.gain.value = place.level * (place.muffled ? 0.55 : 1);
+  input.gain.value = boost * place.level * (place.muffled ? 0.55 : 1);
   panner.pan.value = place.pan;
   send.gain.value = room;
 

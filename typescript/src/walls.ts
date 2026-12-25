@@ -184,7 +184,13 @@ const paintOnlooker = (
   const lift = { idle0: 0, idle1: 2, cheer0: -6, cheer1: -1, duck: 30 }[mood];
   const y = 38 + lift;
 
-  const blob = (color: string, atX: number, atY: number, radiusX: number, radiusY: number): void => {
+  const blob = (
+    color: string,
+    atX: number,
+    atY: number,
+    radiusX: number,
+    radiusY: number,
+  ): void => {
     context.fillStyle = color;
     context.beginPath();
     context.ellipse(atX, atY, radiusX, radiusY, 0, 0, Math.PI * 2);
@@ -572,7 +578,14 @@ export const paintClock =
 
     for (let hour = 0; hour < 12; hour += 1) {
       const angle = (hour / 12) * Math.PI * 2;
-      fill(context, INK, middle + Math.cos(angle) * 14 - 1, middle + Math.sin(angle) * 14 - 1, 2, 2);
+      fill(
+        context,
+        INK,
+        middle + Math.cos(angle) * 14 - 1,
+        middle + Math.sin(angle) * 14 - 1,
+        2,
+        2,
+      );
     }
 
     for (const [turn, length, thickness] of [

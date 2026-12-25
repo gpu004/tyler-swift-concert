@@ -252,7 +252,7 @@ const rigFor = (pose: Pose, build: Build): Rig => {
     case "fly1":
     case "fly2":
     case "fly3":
-    case "dead":
+    default:
       return {
         leftElbow: [-reach - 5, 0],
         rightElbow: [reach + 6, 4],
@@ -350,11 +350,21 @@ const drawTorso = (context: Context, look: Look, build: Build, rig: Rig, chestX:
   context.fillStyle = look.top;
   context.beginPath();
   context.moveTo(chestX - build.shoulders * 0.5, top - 5);
-  context.quadraticCurveTo(chestX - build.shoulders - 2, top - 3, chestX - build.shoulders, top + 7);
+  context.quadraticCurveTo(
+    chestX - build.shoulders - 2,
+    top - 3,
+    chestX - build.shoulders,
+    top + 7,
+  );
   context.quadraticCurveTo(CENTER - build.waist - 1, middle, CENTER - build.hips, bottom);
   context.lineTo(CENTER + build.hips, bottom);
   context.quadraticCurveTo(CENTER + build.waist + 1, middle, chestX + build.shoulders, top + 7);
-  context.quadraticCurveTo(chestX + build.shoulders + 2, top - 3, chestX + build.shoulders * 0.5, top - 5);
+  context.quadraticCurveTo(
+    chestX + build.shoulders + 2,
+    top - 3,
+    chestX + build.shoulders * 0.5,
+    top - 5,
+  );
   context.closePath();
   context.fill();
 };
@@ -387,12 +397,25 @@ const drawOutfit = (
       box(context, PAPER, chestX - 8, top + 13, 16, 9);
       box(context, look.accent, chestX - 6, top + 15, 9, 2);
       box(context, look.accent, chestX - 6, top + 18, 6, 2);
-      limb(context, [[chestX - 7, top - 3], [chestX, top + 24], [chestX + 7, top - 3]], 2, look.accent);
+      limb(
+        context,
+        [
+          [chestX - 7, top - 3],
+          [chestX, top + 24],
+          [chestX + 7, top - 3],
+        ],
+        2,
+        look.accent,
+      );
       box(context, PAPER, chestX - 5, top + 23, 10, 12);
       box(context, RED, chestX - 5, top + 23, 10, 4);
       break;
     case "manager":
-      shape(context, PAPER, [[chestX - 8, top - 6], [chestX + 8, top - 6], [chestX, top + 5]]);
+      shape(context, PAPER, [
+        [chestX - 8, top - 6],
+        [chestX + 8, top - 6],
+        [chestX, top + 5],
+      ]);
       drawTie(context, look.accent, chestX, top, 25);
       box(context, INK, CENTER - build.hips - 3, hipY - 2, build.hips * 2 + 6, 5);
       box(context, GOLD, CENTER - 4, hipY - 2, 8, 5);
@@ -400,8 +423,21 @@ const drawOutfit = (
       box(context, RED, chestX + 10, top + 9, 2, 5);
       break;
     case "hr":
-      shape(context, PAPER, [[chestX - 6, top - 6], [chestX + 6, top - 6], [chestX, top + 17]]);
-      limb(context, [[chestX - 7, top - 5], [chestX, top + 18], [chestX + 7, top - 5]], 3, INK);
+      shape(context, PAPER, [
+        [chestX - 6, top - 6],
+        [chestX + 6, top - 6],
+        [chestX, top + 17],
+      ]);
+      limb(
+        context,
+        [
+          [chestX - 7, top - 5],
+          [chestX, top + 18],
+          [chestX + 7, top - 5],
+        ],
+        3,
+        INK,
+      );
       oval(context, look.accent, chestX, top + 2, 3, 3);
       oval(context, look.accent, chestX - 4, top - 1, 2.5, 2.5);
       oval(context, look.accent, chestX + 4, top - 1, 2.5, 2.5);
@@ -413,7 +449,11 @@ const drawOutfit = (
       ]);
       break;
     case "ceo":
-      shape(context, PAPER, [[chestX - 10, top - 6], [chestX + 10, top - 6], [chestX, top + 26]]);
+      shape(context, PAPER, [
+        [chestX - 10, top - 6],
+        [chestX + 10, top - 6],
+        [chestX, top + 26],
+      ]);
       drawTie(context, look.accent, chestX, top, 20);
       shape(context, DUSK, [
         [chestX - 11, top - 6],
@@ -453,7 +493,17 @@ const heldThing = (context: Context, kind: EnemyKind, look: Look, x: number, y: 
     case "ceo":
       box(context, UMBER, x - 9, y + 1, 19, 14);
       box(context, GOLD, x - 2, y + 5, 5, 4);
-      limb(context, [[x - 4, y + 1], [x - 4, y - 2], [x + 4, y - 2], [x + 4, y + 1]], 2, UMBER);
+      limb(
+        context,
+        [
+          [x - 4, y + 1],
+          [x - 4, y - 2],
+          [x + 4, y - 2],
+          [x + 4, y + 1],
+        ],
+        2,
+        UMBER,
+      );
       break;
   }
 };
@@ -516,7 +566,15 @@ const drawHair = (context: Context, look: Look, x: number, y: number, size: numb
     case "bald":
       box(context, look.hair, x - size - 1, y - 4, 4, 8);
       box(context, look.hair, x + size - 3, y - 4, 4, 8);
-      limb(context, [[x - size * 0.6, y - size * 0.95], [x + size * 0.5, y - size * 1.02]], 2, look.hair);
+      limb(
+        context,
+        [
+          [x - size * 0.6, y - size * 0.95],
+          [x + size * 0.5, y - size * 1.02],
+        ],
+        2,
+        look.hair,
+      );
       break;
     case "slick":
       shape(context, look.hair, [
@@ -550,11 +608,37 @@ const drawFace = (
   if (rig.face === "dizzy") {
     for (const side of [-1, 1]) {
       const at = x + side * eye;
-      limb(context, [[at - 2, y - 3], [at + 2, y + 1]], 2, INK);
-      limb(context, [[at + 2, y - 3], [at - 2, y + 1]], 2, INK);
+      limb(
+        context,
+        [
+          [at - 2, y - 3],
+          [at + 2, y + 1],
+        ],
+        2,
+        INK,
+      );
+      limb(
+        context,
+        [
+          [at + 2, y - 3],
+          [at - 2, y + 1],
+        ],
+        2,
+        INK,
+      );
     }
 
-    limb(context, [[x - 5, y + 6], [x - 2, y + 4], [x + 2, y + 7], [x + 5, y + 5]], 2, INK);
+    limb(
+      context,
+      [
+        [x - 5, y + 6],
+        [x - 2, y + 4],
+        [x + 2, y + 7],
+        [x + 5, y + 5],
+      ],
+      2,
+      INK,
+    );
 
     return;
   }
@@ -582,8 +666,24 @@ const drawFace = (
   const brow = rig.face === "ouch" ? 2 : -2;
 
   if (kind !== "hr") {
-    limb(context, [[x - eye - 3, y - 6 + brow / 2], [x - eye + 3, y - 6 - brow / 2]], 2, INK);
-    limb(context, [[x + eye - 3, y - 6 - brow / 2], [x + eye + 3, y - 6 + brow / 2]], 2, INK);
+    limb(
+      context,
+      [
+        [x - eye - 3, y - 6 + brow / 2],
+        [x - eye + 3, y - 6 - brow / 2],
+      ],
+      2,
+      INK,
+    );
+    limb(
+      context,
+      [
+        [x + eye - 3, y - 6 - brow / 2],
+        [x + eye + 3, y - 6 + brow / 2],
+      ],
+      2,
+      INK,
+    );
   }
 
   if (rig.face === "plain") {
@@ -608,7 +708,15 @@ const drawHead = (
 ): void => {
   const x = chestX + rig.lean * 0.8;
   const y = build.headY + rig.bob;
-  limb(context, [[chestX, build.shoulderY + rig.bob], [x, y + build.head * 0.6]], 9, look.skin);
+  limb(
+    context,
+    [
+      [chestX, build.shoulderY + rig.bob],
+      [x, y + build.head * 0.6],
+    ],
+    9,
+    look.skin,
+  );
 
   if (look.cut === "long") {
     oval(context, look.hair, x, y + 3, build.head * 1.15, build.head * 1.2);

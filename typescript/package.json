@@ -15,6 +15,8 @@
     "test": "vitest run",
     "test:browser": "scripts/browser-test.sh",
     "playtest": "bun playtest/run.ts",
+    "balance": "bun playtest/balance.ts",
+    "storm": "bun playtest/storm.ts",
     "play": "bun playtest/play.ts",
     "verify": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run build"
   },

@@ -16,7 +16,7 @@ import {
   VIEW_HEIGHT,
   VIEW_WIDTH,
 } from "./config";
-import { drawPoster, drawText, posterWidth, textWidth } from "./font";
+import { drawPoster, drawText, posterHeight, posterWidth, textWidth } from "./font";
 import { formatClock, minutesLeft, objectiveOf } from "./game";
 import type { Tile } from "./levels";
 import {
@@ -92,14 +92,7 @@ const drawVitals = (context: Context, game: Game): void => {
     fill(context, color, x + 41 + cell * 5 + jolt, y + 6, 3, 9);
   }
 
-  drawText(
-    context,
-    `${Math.ceil(player.health)}`,
-    x + 131 + jolt,
-    y + 7,
-    low ? RED : INK,
-    "right",
-  );
+  drawText(context, `${Math.ceil(player.health)}`, x + 131 + jolt, y + 7, low ? RED : INK, "right");
   dottedRule(context, x + 40, y + 20, 91);
   fill(context, RED, x + 40, y + 27, 9, 4);
   fill(context, INK, x + 40, y + 31, 11, 2);
@@ -192,25 +185,29 @@ const MAP_Y = MARGIN + 2;
 
 const mapInk = (tile: Tile): string | null => {
   switch (tile) {
-    case "floor":
-      return null;
     case "door":
       return GOLD;
     case "exit":
       return GREEN;
     case "glass":
       return TEAL;
-    case "concrete":
-    case "cubicle":
-    case "whiteboard":
-    case "secret":
+    case "floor":
+      return null;
+    default:
       return DUSK;
   }
 };
 
 const drawMinimap = (context: Context, game: Game): void => {
   const dot = (x: number, y: number, size: number, color: string): void => {
-    fill(context, color, MAP_X + x * MAP_CELL - size / 2, MAP_Y + y * MAP_CELL - size / 2, size, size);
+    fill(
+      context,
+      color,
+      MAP_X + x * MAP_CELL - size / 2,
+      MAP_Y + y * MAP_CELL - size / 2,
+      size,
+      size,
+    );
   };
 
   paperCard(context, MAP_X - 2, MAP_Y - 2, MAP_SIZE + 4, MAP_SIZE + 4);
@@ -249,11 +246,19 @@ const drawCombo = (context: Context, game: Game): void => {
   const fresh = game.comboTimer > COMBO_SECONDS - 0.12;
   const value = `X${game.combo}`;
   const scale = fresh ? 4 : 3;
-  drawPoster(context, value, MARGIN + 3, MARGIN + 2, scale, game.combo >= 8 ? PINK : GOLD, INK);
-  fill(context, INK, MARGIN + 2, 54, 72, 6);
-  fill(context, RED, MARGIN + 3, 55, (70 * game.comboTimer) / COMBO_SECONDS, 4);
-  drawText(context, "COMBO", posterWidth(value, 3) + 17, 38, INK);
-  drawText(context, "COMBO", posterWidth(value, 3) + 16, 37, PAPER);
+  drawPoster(
+    context,
+    value,
+    MARGIN + 3,
+    65 - posterHeight(scale),
+    scale,
+    game.combo >= 8 ? PINK : GOLD,
+    INK,
+  );
+  fill(context, INK, MARGIN + 2, 70, 72, 6);
+  fill(context, RED, MARGIN + 3, 71, (70 * game.comboTimer) / COMBO_SECONDS, 4);
+  drawText(context, "COMBO", posterWidth(value, scale) + 17, 55, INK);
+  drawText(context, "COMBO", posterWidth(value, scale) + 16, 54, PAPER);
 };
 
 const drawBossBar = (context: Context, game: Game): void => {
@@ -291,7 +296,7 @@ const drawPopups = (context: Context, game: Game): void => {
       continue;
     }
 
-    const x = MIDDLE_X + 26;
+    const x = MIDDLE_X + 62;
     const y = MIDDLE_Y - 14 - index * 12 - (1 - popup.life) * 12;
     drawText(context, popup.text, x + 1, y + 1, INK);
     drawText(context, popup.text, x, y, index === 0 ? GOLD : PAPER);
@@ -356,10 +361,7 @@ const drawLabels = (context: Context, game: Game, camera: Camera): void => {
 };
 
 const drawBanner = (context: Context, banner: Banner): void => {
-  const width = Math.max(
-    posterWidth(banner.title, 3) + 30,
-    textWidth(banner.subtitle) + 24,
-  );
+  const width = Math.max(posterWidth(banner.title, 3) + 30, textWidth(banner.subtitle) + 24);
   const age = BANNER_SECONDS - banner.life;
   const open = Math.min(1, age / 0.09);
   const shut = Math.min(1, banner.life / 0.14);

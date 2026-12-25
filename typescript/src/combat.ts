@@ -128,6 +128,9 @@ export const revealSecretsNear = (game: Game, x: number, y: number, reach: numbe
   }
 };
 
+export const formatRewind = (minutes: number): string =>
+  minutes < 1 ? `-${Math.round(minutes * 60)} SEC` : `-${Math.round(minutes)} MIN`;
+
 export const rewindClock = (game: Game, minutes: number): void => {
   const earliest = Math.min(CLOCK_START_MINUTES, game.minutes);
   game.minutes = Math.max(earliest, game.minutes - minutes);
@@ -267,7 +270,7 @@ const launch = (game: Game, enemy: Enemy, source: Point, hit: Hit): void => {
   enemy.knockX = 0;
   enemy.knockY = 0;
   rewindClock(game, minutes);
-  showPopup(game, `+${points}  -${minutes} MIN`);
+  showPopup(game, `+${points}  ${formatRewind(minutes)}`);
   showLabel(game, bowled ? `Bowled! x${game.bowlChain}` : "Launched!", enemy, "gold");
   game.hitstop = enemy.kind === "ceo" ? CEO_HITSTOP_SECONDS : HITSTOP_SECONDS;
   shake(game, enemy.kind === "ceo" ? 0.8 : 0.3);
@@ -286,11 +289,16 @@ const enterLaunchRange = (game: Game, enemy: Enemy): void => {
   }
 };
 
-const advanceCeo = (game: Game): void => {
+const advanceCeo = (game: Game, enemy: Enemy): void => {
   const { ceo } = game;
   ceo.phase = ceo.phase === 1 ? 2 : 3;
   ceo.shield = CEO_SHIELD_SECONDS;
   ceo.summonTimer = 0;
+
+  for (const kind of ["coffee", "confetti"] as const) {
+    game.pickups.push({ kind, x: enemy.x, y: enemy.y, taken: false });
+  }
+
   shake(game, 0.5);
   playSound(game, "alarm");
 
@@ -312,7 +320,7 @@ const hurtCeo = (game: Game, enemy: Enemy, damage: number): void => {
   enemy.health = Math.max(least, enemy.health - damage * (ceo.crashed > 0 ? 2 : 1));
 
   if (ceo.phase < 3 && enemy.health <= least) {
-    advanceCeo(game);
+    advanceCeo(game, enemy);
   }
 };
 
@@ -345,7 +353,7 @@ export const damageEnemy = (
   }
 
   if (enemy.health <= 0) {
-    if (hit === "staple") {
+    if (hit === "staple" && enemy.kind !== "ceo") {
       dropDown(game, enemy);
     } else {
       launch(game, enemy, source, hit);
@@ -392,7 +400,7 @@ const smashAhead = (game: Game, body: Enemy): void => {
 
   if (breakGlass(game, x, y)) {
     rewindClock(game, GLASS_MINUTES);
-    showPopup(game, `THROUGH THE GLASS  -${GLASS_MINUTES} MIN`);
+    showPopup(game, `THROUGH THE GLASS  ${formatRewind(GLASS_MINUTES)}`);
     showLabel(game, "Smash!", body, "blue");
   }
 };

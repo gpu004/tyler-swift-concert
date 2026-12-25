@@ -24,6 +24,7 @@ import {
   FLOOR_CLEAR_HEALTH,
   FLOOR_SEATS_MINUTES,
   FRONT_ROW_MINUTES,
+  GRACE_SECONDS,
   GAME_MINUTES_PER_SECOND,
   IDLE_SECONDS,
   LEVEL_SIZE,
@@ -131,6 +132,7 @@ export const loadLevel = (game: Game, index: number): void => {
   game.hitstop = 0;
   game.scare = 0;
   game.barkGap = 0;
+  game.grace = GRACE_SECONDS;
   game.pityTimer = 0;
   game.combo = 0;
   game.comboTimer = 0;
@@ -191,7 +193,15 @@ export const createGame = (startLevel = 0, startMinutes: number = CLOCK_START_MI
     banner: null,
     phone: null,
     smashed: new Set(),
-    checkpoint: { staples: 0, confetti: 0, minutes: startMinutes, score: 0, kills: 0, vinyls: 0, launches: 0 },
+    checkpoint: {
+      staples: 0,
+      confetti: 0,
+      minutes: startMinutes,
+      score: 0,
+      kills: 0,
+      vinyls: 0,
+      launches: 0,
+    },
     retries: 0,
     time: 0,
     minutes: startMinutes,
@@ -202,6 +212,7 @@ export const createGame = (startLevel = 0, startMinutes: number = CLOCK_START_MI
     hitstop: 0,
     scare: 0,
     barkGap: 0,
+    grace: 0,
     pityTimer: 0,
     learnedLaunch: false,
     score: 0,
@@ -533,8 +544,7 @@ const movePlayer = (game: Game, input: Input, dt: number): void => {
     revealSecretsNear(game, player.x, player.y, 0.5);
 
     for (const enemy of game.enemies) {
-      const near =
-        !enemy.dead && Math.hypot(enemy.x - player.x, enemy.y - player.y) <= DASH_RANGE;
+      const near = !enemy.dead && Math.hypot(enemy.x - player.x, enemy.y - player.y) <= DASH_RANGE;
 
       if (near && enemy.hurtTimer <= 0) {
         showLabel(game, "Ram!", enemy, "gold");
@@ -634,6 +644,7 @@ const updateClock = (game: Game, dt: number): void => {
 const updateTimers = (game: Game, dt: number): void => {
   game.time += dt;
   updateClock(game, dt);
+  game.grace = Math.max(0, game.grace - dt);
   game.pityTimer = Math.max(0, game.pityTimer - dt);
   game.messageTimer = Math.max(0, game.messageTimer - dt);
   game.encoreTimer = Math.max(0, game.encoreTimer - dt);

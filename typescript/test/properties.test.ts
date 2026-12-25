@@ -12,6 +12,7 @@ import { tileAt } from "../src/world";
 const startGame = (level: number, minutes?: number): Game => {
   const game = createGame(level, minutes);
   update(game, { ...emptyInput(), start: true }, 0);
+  game.sounds.length = 0;
 
   return game;
 };
@@ -61,7 +62,9 @@ describe("leaving a floor", () => {
       const last = level === LEVELS.length - 1;
       expect(game.screen).toBe(last ? "won" : "playing");
       expect(game.levelIndex).toBe(last ? level : level + 1);
-      expect(game.sounds).toEqual([last ? "win" : "level"]);
+      expect(game.sounds.map(({ cue }) => cue)).toEqual(
+        last ? ["win"] : ["level", "banner", "phone"],
+      );
       expect(game.kills).toBe(0);
       expect(game.player.staples).toBe(staples);
       expect(game.player.health).toBe(health);

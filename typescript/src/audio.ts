@@ -36,7 +36,8 @@ const placementOf = (game: Game, { at }: Sound): Placement => {
   const offsetX = at.x - player.x;
   const offsetY = at.y - player.y;
   const distance = Math.hypot(offsetX, offsetY);
-  const side = (-offsetX * Math.sin(player.angle) + offsetY * Math.cos(player.angle)) / (distance + 1);
+  const side =
+    (-offsetX * Math.sin(player.angle) + offsetY * Math.cos(player.angle)) / (distance + 1);
 
   return {
     pan: Math.max(-0.85, Math.min(0.85, side)),

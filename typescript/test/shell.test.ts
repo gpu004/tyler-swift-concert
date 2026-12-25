@@ -33,7 +33,7 @@ const startLoop = Effect.fn("Test.startLoop")(function* (search: string) {
     }),
     Layer.succeed(GameAudio, {
       resume: () => Effect.void,
-      play: (cue) =>
+      play: ({ cue }) =>
         Effect.sync(() => {
           played.push(cue);
         }),
@@ -101,7 +101,7 @@ describe("game loop", () => {
       yield* frame(16, { start: true });
       yield* frame(32, { fire: true });
       yield* frame(48, {});
-      expect(played).toEqual(["stapler"]);
+      expect(played).toEqual(["banner", "phone", "stapler"]);
     }),
   );
 });

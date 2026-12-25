@@ -216,11 +216,16 @@ const paintArt = (
   look: number,
   pose: Pose,
 ): Effect.Effect<Picture, CanvasUnavailable> =>
-  paintSprite(Math.ceil(PERSON_WIDTH * ART_SCALE), Math.ceil(PERSON_HEIGHT * ART_SCALE), 80, (context) => {
-    context.scale(ART_SCALE, ART_SCALE);
-    paintPerson(kind, look, pose)(context);
-    context.setTransform(1, 0, 0, 1, 0, 0);
-  });
+  paintSprite(
+    Math.ceil(PERSON_WIDTH * ART_SCALE),
+    Math.ceil(PERSON_HEIGHT * ART_SCALE),
+    80,
+    (context) => {
+      context.scale(ART_SCALE, ART_SCALE);
+      paintPerson(kind, look, pose)(context);
+      context.setTransform(1, 0, 0, 1, 0, 0);
+    },
+  );
 
 const ENEMY_KINDS: ReadonlyArray<EnemyKind> = ["intern", "manager", "hr", "ceo"];
 
@@ -293,10 +298,7 @@ export const assetsLayer = Layer.effect(
     const weapons = new Map<WeaponPicture, Picture>();
 
     for (const name of WEAPONS) {
-      weapons.set(
-        name,
-        yield* paintSprite(WEAPON_WIDTH, WEAPON_HEIGHT, 70, WEAPON_PAINTERS[name]),
-      );
+      weapons.set(name, yield* paintSprite(WEAPON_WIDTH, WEAPON_HEIGHT, 70, WEAPON_PAINTERS[name]));
     }
 
     return Assets.of({

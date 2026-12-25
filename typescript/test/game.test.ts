@@ -10,9 +10,10 @@ import {
 import { createGame, formatClock, objectiveOf, ratingFor, update } from "../src/game";
 import { LEVEL_SOURCES, LEVELS, parseLevel } from "../src/levels";
 import type { EnemyKind } from "../src/levels";
+import { damageEnemy, hurtPlayer } from "../src/combat";
 import { createEnemy, emptyInput } from "../src/state";
 import type { Enemy, Game, Input } from "../src/state";
-import { buildFlowField, castRay, isSolid, tileKey } from "../src/world";
+import { buildFlowField, castRay, isSolid, smashGlass, tileKey } from "../src/world";
 
 const FRAME = 1 / 60;
 
@@ -125,16 +126,25 @@ describe("clock", () => {
     expect(game.player.health).toBe(PLAYER_MAX_HEALTH + 25);
   });
 
-  it("gives minutes back for a KO but never before 6:30", () => {
-    const { game } = duel("intern", 2);
-    game.minutes = CLOCK_START_MINUTES + 30;
-    step(game, { ...emptyInput(), fire: true }, 0.5);
-    expect(game.kills).toBe(1);
-    expect(game.minutes).toBeLessThan(CLOCK_START_MINUTES + 29.5);
+  it("gives time back for a launch, not for a staple KO, and never before 6:30", () => {
+    const launched = duel("intern", 1.5);
+    launched.game.minutes = CLOCK_START_MINUTES + 30;
+    launched.enemy.health = 10;
+    update(launched.game, { ...emptyInput(), confetti: true }, 0);
+    expect(launched.game.launches).toBe(1);
+    expect(launched.game.minutes).toBe(CLOCK_START_MINUTES + 29.75);
 
-    const fresh = duel("intern", 2);
-    step(fresh.game, { ...emptyInput(), fire: true }, 0.5);
-    expect(fresh.game.minutes).toBeGreaterThanOrEqual(CLOCK_START_MINUTES);
+    const stapled = duel("intern", 1.5);
+    stapled.game.minutes = CLOCK_START_MINUTES + 30;
+    stapled.enemy.health = 10;
+    update(stapled.game, { ...emptyInput(), fire: true }, 0);
+    expect([stapled.game.kills, stapled.game.launches]).toEqual([1, 0]);
+    expect(stapled.game.minutes).toBe(CLOCK_START_MINUTES + 30);
+
+    const early = duel("intern", 1.5);
+    early.enemy.health = 10;
+    update(early.game, { ...emptyInput(), confetti: true }, 0);
+    expect(early.game.minutes).toBe(CLOCK_START_MINUTES);
   });
 
   it("telegraphs a quick sync that a dash can avoid", () => {
@@ -157,14 +167,14 @@ describe("weapons", () => {
     const { game, enemy } = duel("intern", 3);
     update(game, { ...emptyInput(), fire: true }, 0);
     expect(game.player.staples).toBe(79);
-    expect(enemy.health).toBe(10);
+    expect(enemy.health).toBe(20);
   });
 
   it("falls back to the keyboard without staples", () => {
     const { game, enemy } = duel("manager", 1.2);
     game.player.staples = 0;
     update(game, { ...emptyInput(), fire: true }, 0);
-    expect(enemy.health).toBe(25);
+    expect(enemy.health).toBe(35);
     expect(enemy.knockX).toBeGreaterThan(3);
   });
 
@@ -178,8 +188,10 @@ describe("weapons", () => {
 
   it("rams interns with the chair dash", () => {
     const { game, enemy } = duel("intern", 2);
+    enemy.health = 20;
     step(game, { ...emptyInput(), dash: true }, 0.2);
     expect(enemy.dead).toBe(true);
+    expect(enemy.flight).toBeGreaterThan(0);
     expect(game.player.health).toBe(100);
   });
 
@@ -197,11 +209,121 @@ describe("weapons", () => {
   });
 });
 
+describe("launching", () => {
+  it("makes a coworker dizzy once on entering launch range", () => {
+    const { game, enemy } = duel("manager", 3);
+    enemy.health = 30;
+    update(game, { ...emptyInput(), fire: true }, 0);
+    expect(enemy.dizzyTimer).toBe(1.2);
+    expect(game.banner?.title).toBe("LAUNCH RANGE");
+    step(game, emptyInput(), 1);
+    expect(enemy.x).toBeCloseTo(17.5, 0);
+    step(game, emptyInput(), 0.4);
+    update(game, { ...emptyInput(), fire: true }, 0);
+    expect(enemy.dizzyTimer).toBe(0);
+  });
+
+  it("bowls over the coworkers behind", () => {
+    const { game, enemy } = duel("intern", 1.5);
+    const behind = createEnemy("manager", 18.5, 12.5, true);
+    game.enemies.push(behind);
+    game.minutes = CLOCK_START_MINUTES + 30;
+    enemy.health = 10;
+    update(game, { ...emptyInput(), confetti: true }, 0);
+    const { minutes } = game;
+    behind.dizzyTimer = 5;
+    step(game, emptyInput(), 0.6);
+    expect(behind.dead).toBe(true);
+    expect([game.launches, game.longestBowl]).toEqual([2, 2]);
+    expect(game.minutes - minutes).toBeLessThan(0);
+  });
+
+  it("bends a launch towards the nearest coworker in sight", () => {
+    const { game, enemy } = duel("intern", 1.5);
+    game.enemies.push(createEnemy("manager", 20.5, 13.7, false));
+    enemy.health = 10;
+    update(game, { ...emptyInput(), confetti: true }, 0);
+    expect(enemy.flightY).toBeGreaterThan(1);
+    expect(Math.hypot(enemy.flightX, enemy.flightY)).toBeCloseTo(13);
+  });
+
+  it("smashes glass inside the building but not in the outer wall", () => {
+    const { game, enemy } = duel("intern", 0);
+    game.player.x = 15.5;
+    game.player.y = 7.2;
+    game.player.angle = Math.PI / 2;
+    game.minutes = CLOCK_START_MINUTES + 30;
+    enemy.x = 15.5;
+    enemy.y = 8.5;
+    enemy.health = 10;
+    expect(isSolid(game, 15.5, 9.5)).toBe(true);
+    step(game, { ...emptyInput(), confetti: true }, 0.3);
+    expect(isSolid(game, 15.5, 9.5)).toBe(false);
+    expect(enemy.y).toBeGreaterThan(10);
+
+    const tower = playing();
+    tower.level = {
+      ...tower.level,
+      tiles: tower.level.tiles.map((row) => row.map(() => "glass")),
+    };
+    expect(smashGlass(tower, 0.5, 12.5)).toBe(false);
+    expect(smashGlass(tower, 12.5, 23.5)).toBe(false);
+    expect(smashGlass(tower, 12.5, 12.5)).toBe(true);
+  });
+
+  it("freezes the game for a moment and remembers a dash", () => {
+    const { game, enemy } = duel("intern", 1.5);
+    enemy.health = 10;
+    update(game, { ...emptyInput(), confetti: true }, 0);
+    expect(game.hitstop).toBe(0.06);
+    const { minutes } = game;
+    update(game, { ...emptyInput(), dash: true, mouseTurn: 0.5 }, FRAME);
+    expect(game.minutes).toBe(minutes);
+    expect(game.player.angle).toBe(0.5);
+    step(game, emptyInput(), 0.1);
+    expect(game.player.dashTimer).toBeGreaterThan(0);
+  });
+});
+
+describe("mercy", () => {
+  it("never lets one hit finish a player with more than 20 health", () => {
+    const { game } = duel("ceo", 0.8);
+    game.player.health = 21;
+    hurtPlayer(game, 25);
+    expect(game.player.health).toBe(1);
+    game.player.mercyTimer = 0;
+    hurtPlayer(game, 25);
+    expect(game.player.health).toBe(0);
+  });
+
+  it("drops coffee for a player in trouble, once every 10 seconds", () => {
+    const { game } = duel("intern", 2);
+    game.enemies = [1.5, 2.5].map((away) => createEnemy("intern", 14.5 + away, 12.5, true));
+    game.player.health = 30;
+
+    for (const enemy of game.enemies) {
+      enemy.health = 10;
+      game.player.cooldown = 0;
+      update(game, { ...emptyInput(), fire: true }, 0);
+    }
+
+    expect(game.pickups.map(({ kind }) => kind)).toEqual(["coffee", "staples"]);
+  });
+
+  it("lets the player look around for 2 seconds on a new floor", () => {
+    const game = playing();
+    step(game, emptyInput(), 1.9);
+    expect(game.enemies.some((enemy) => enemy.awake)).toBe(false);
+    step(game, emptyInput(), 0.3);
+    expect(game.enemies.some((enemy) => enemy.awake)).toBe(true);
+  });
+});
+
 describe("combo and encore", () => {
   it("multiplies points and lapses after 4 seconds", () => {
     const { game } = duel("intern", 1);
     game.enemies.push(createEnemy("intern", 15.6, 12.5, true));
-    step(game, { ...emptyInput(), fire: true }, 1);
+    step(game, { ...emptyInput(), fire: true }, 1.2);
     expect(game.combo).toBe(2);
     expect(game.score).toBe(300);
     step(game, emptyInput(), 4);
@@ -255,15 +377,57 @@ describe("doors, keycard and exit", () => {
 });
 
 describe("boss", () => {
-  it("calls an all-hands at half health and drops the keycard", () => {
+  it("goes through three phases that no hit can skip", () => {
     const { game, enemy } = duel("ceo", 6);
-    enemy.health = 300;
+    const phases: Array<number> = [];
+
+    for (let hit = 0; hit < 3; hit += 1) {
+      damageEnemy(game, enemy, 5000, game.player, 1, "heavy");
+      phases.push(enemy.health);
+      damageEnemy(game, enemy, 5000, game.player, 1, "heavy");
+      expect(enemy.health).toBe(phases[hit]);
+      game.ceo.shield = 0;
+    }
+
+    expect(phases).toEqual([600, 300, 0]);
+    expect(enemy.flight).toBeGreaterThan(0);
+    expect(game.pickups.map(({ kind }) => kind)).toEqual([
+      "coffee",
+      "confetti",
+      "coffee",
+      "confetti",
+      "keycard",
+    ]);
+    expect(objectiveOf(game).text).toBe("Grab the keycard");
+  });
+
+  it("launches the CEO even with a staple", () => {
+    const { game, enemy } = duel("ceo", 3);
+    enemy.health = 5;
+    game.ceo.phase = 3;
+    update(game, { ...emptyInput(), fire: true }, 0);
+    expect([enemy.dead, game.launches, game.hitstop]).toEqual([true, 1, 0.3]);
+  });
+
+  it("calls interns to the all-hands", () => {
+    const { game } = duel("ceo", 6);
+    game.ceo.phase = 2;
     update(game, emptyInput(), FRAME);
     expect(game.enemies.filter((other) => other.kind === "intern")).toHaveLength(2);
-    enemy.health = 5;
-    game.enemies = [enemy];
-    update(game, { ...emptyInput(), fire: true }, FRAME);
-    expect(objectiveOf(game).text).toBe("Grab the keycard");
+  });
+
+  it("charges into a wall and takes double damage while dizzy", () => {
+    const { game, enemy } = duel("ceo", 5);
+    game.ceo.phase = 3;
+    game.ceo.summonTimer = 100;
+    enemy.health = 300;
+    enemy.memoCooldown = 100;
+    step(game, emptyInput(), 0.75);
+    game.player.y = 13.9;
+    step(game, { ...emptyInput(), strafe: 1 }, 1.2);
+    expect(game.ceo.crashed).toBeGreaterThan(0);
+    damageEnemy(game, enemy, 10, game.player, 0, "staple");
+    expect(enemy.health).toBe(280);
   });
 });
 
@@ -307,7 +471,7 @@ describe("easter eggs", () => {
 
 describe("rating and raycasting", () => {
   it("uses the spare-minute thresholds", () => {
-    expect([40, 20, 5, 4.9].map(ratingFor)).toEqual([
+    expect([50, 30, 10, 9.9].map(ratingFor)).toEqual([
       "Backstage",
       "Front row",
       "Floor seats",
