@@ -20,14 +20,23 @@
     {
       "name": "anti-slop",
       "specifier": "./tools/oxlint/anti-slop/index.ts"
+    },
+    {
+      "name": "project",
+      "specifier": "./tools/oxlint/project/index.ts"
     }
   ],
+  "options": {
+    "denyWarnings": true
+  },
   "categories": {
     "correctness": "error",
     "suspicious": "error",
     "perf": "error"
   },
   "rules": {
+    "project/no-comments": "error",
+    "import/no-nodejs-modules": "error",
     "eslint/no-console": "error",
     "eslint/eqeqeq": "error",
     "eslint/no-var": "error",

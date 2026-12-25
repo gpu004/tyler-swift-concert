@@ -8,6 +8,10 @@ fi
 
 cd "$(dirname "$0")/.."
 mapfile -t source_files < <(find include src tests -type f \( -name '*.cpp' -o -name '*.hpp' \) | sort)
+if grep -nE '//|/\*|NOLINT' "${source_files[@]}"; then
+  echo "Delete these comments. Say it with a clearer name, a type, or a test, and fix lints instead of suppressing them." >&2
+  exit 1
+fi
 uvx --from clang-format==18.1.8 clang-format --dry-run --Werror "${source_files[@]}"
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build build --parallel
