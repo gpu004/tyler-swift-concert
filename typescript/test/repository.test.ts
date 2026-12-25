@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import cppLevels from "../../cpp/src/levels.cpp?raw";
 import design from "../../DESIGN.md?raw";
 import packageJson from "../package.json?raw";
 import { LEVEL_SOURCES } from "../src/levels";
@@ -20,20 +19,6 @@ describe("level parity", () => {
       LEVEL_SOURCES.map(({ name, rows }) => ({ name, rows })),
       "Copy the level names and maps from DESIGN.md into typescript/src/levels.ts",
     ).toEqual(designLevels);
-  });
-
-  it("matches DESIGN.md in cpp/src/levels.cpp", () => {
-    const [, definitions = ""] = /kLevels\{([\s\S]+?)\};/.exec(cppLevels) ?? [];
-    const exitNames = new Set(LEVEL_SOURCES.map(({ exitName }) => exitName));
-
-    const strings = [...definitions.matchAll(/"([^"]*)"/g)].flatMap(([, text = ""]) =>
-      exitNames.has(text) ? [] : [text],
-    );
-
-    expect(
-      strings,
-      "Copy the level names and maps from DESIGN.md into kLevels in cpp/src/levels.cpp",
-    ).toEqual(designLevels.flatMap(({ name, rows }) => [name].concat(rows)));
   });
 });
 

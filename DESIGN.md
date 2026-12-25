@@ -1,6 +1,6 @@
 # Game design: Escape the Office
 
-Both versions (`typescript/` and `cpp/`) implement this spec. Gameplay, numbers and maps must match.
+The game in `typescript/` implements this spec. Gameplay, numbers and maps must match.
 
 ## Premise
 
@@ -15,7 +15,7 @@ Every rule should read in one glance: a dizzy coworker with a red LAUNCH tag is 
 ## Clock
 
 - The clock starts at 6:30 PM. One real second is one in-game minute, so doing nothing loses in 90 real seconds.
-- Launches take minutes off the clock (see Launching). A friendship bracelet takes off 10. The clock never goes earlier than 6:30 PM.
+- Launches take in-game seconds off the clock (see Launching). A friendship bracelet takes off 10. The clock never goes earlier than 6:30 PM.
 - A knockout that is not a launch wins back nothing.
 - A middle manager's "quick sync" adds 3 in-game minutes.
 - At 8:00 PM the game is lost: "The show started without you."
@@ -43,11 +43,11 @@ Shots hit the nearest enemy within 0.4 tiles of the ray (0.5 for the CEO), or th
 ## Launching
 
 - **Launch range.** A coworker left with 20 health or less (60 for the CEO) is in launch range. Entering it makes them dizzy for 1.2 s, once: they stand still and cannot attack.
-- **Heavy hits** are the keyboard, confetti, the chair dash, printers, returned memos and flying bodies. A heavy hit that knocks a coworker out launches them. Staples only drop them.
+- **Heavy hits** are the keyboard, confetti, the chair dash, printers, returned memos and flying bodies. A heavy hit that knocks a coworker out launches them. Staples only drop them, except the CEO: whatever lands the last hit launches him.
 - **Flight.** A launched body flies at 13 tiles/s away from the hit for up to 0.7 s, or until it hits a wall. The player's launches bend up to 0.35 rad towards the nearest living coworker in sight within 8 tiles.
 - **Bowling.** A flying body deals 40 heavy damage to every living coworker within 0.75 tiles, once each, and sets off printers it touches.
 - **Glass.** A flying body, or the charging CEO, smashes glass inside the building. The pane becomes floor for the rest of the floor, for everyone. Glass in the outer wall holds.
-- **Minutes back.** Intern 1, manager 2, HR 2, CEO 5. Add 1 when a flying body did it ("Bowled!"). Every pane smashed by a body wins 1 more.
+- **Time back.** In in-game time: intern 15 seconds, manager 30, HR 30, CEO 3 minutes. Add 10 seconds when a flying body did it ("Bowled!"). Every pane smashed by a body wins 20 more.
 - A launch is worth double points.
 - **Hitstop.** A launch freezes the game for 0.06 s, a launch of the CEO for 0.3 s. Turning still works and a dash press is remembered.
 
@@ -87,14 +87,14 @@ Maps are 24x24, row 0 at the top, x is the column, y is the row. The player and 
 
 ## Enemies
 
-Enemies wake up when they can see the player (clear line of sight within 12 tiles) or get hurt, then chase, running straight at the player only when their whole body fits along the line, and following the shortest open path otherwise. They keep 0.6 tiles apart from each other; the one listed later yields, so two never jam in a doorway. They never block the player, so a crowd can't trap them. Melee needs a clear line of sight too.
+Nobody looks up for the first 2 s on a floor. After that enemies wake up when they can see the player (clear line of sight within 12 tiles). Getting hurt wakes them at any time. Awake enemies chase, running straight at the player only when their whole body fits along the line, and following the shortest open path otherwise. They keep 0.6 tiles apart from each other; the one listed later yields, so two never jam in a doorway. They never block the player, so a crowd can't trap them. Melee needs a clear line of sight too.
 
-| Tile | Enemy | Health | Speed (tiles/s) | Attack | Launch minutes | Points | Drops |
+| Tile | Enemy | Health | Speed (tiles/s) | Attack | Launch wins | Points | Drops |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `i` | Intern | 30 | 3.4 | Melee, 6 damage, 0.8 s cooldown | 1 | 100 | Staples |
-| `m` | Middle manager | 60 | 2.4 | Melee "quick sync", 10 damage plus 3 in-game minutes, 1.2 s cooldown | 2 | 250 | Confetti |
-| `h` | HR rep | 40 | 2.2 | Memo (8 damage) every 1.6 s when in sight, keeps about 4 tiles away and strafes | 2 | 200 | Coffee |
-| `b` | CEO (level 5 boss) | 600 | 2.6 | Fan of 3 memos (12 damage each) every 1.4 s, melee for 18 damage, 1.0 s cooldown, and phases (below) | 5 | 2000 | Keycard |
+| `i` | Intern | 30 | 3.4 | Melee, 6 damage, 0.8 s cooldown | 15 s | 100 | Staples |
+| `m` | Middle manager | 60 | 2.4 | Melee "quick sync", 10 damage plus 3 in-game minutes, 1.2 s cooldown | 30 s | 250 | Confetti |
+| `h` | HR rep | 40 | 2.2 | Memo (8 damage) every 1.6 s when in sight, keeps about 4 tiles away and strafes | 30 s | 200 | Coffee |
+| `b` | CEO (level 5 boss) | 900 | 2.6 | Fan of 3 memos (12 damage each) every 1.4 s, melee for 18 damage, 1.0 s cooldown, and phases (below) | 3 min | 2000 | Keycard |
 
 - Melee attacks are telegraphed: within 0.9 tiles the enemy winds up for 0.3 s, then hits if the player is still within 1.2 tiles.
 - Memos fly at 7 tiles/s and stop at walls.
@@ -104,7 +104,7 @@ Enemies wake up when they can see the player (clear line of sight within 12 tile
 
 ## CEO
 
-The CEO has three phases of 200 health. A hit never carries over into the next phase, and each change makes him untouchable for 1 s, so no phase can be skipped.
+The CEO has three phases of 300 health. A hit never carries over into the next phase, and each change makes him untouchable for 1 s, so no phase can be skipped. Each change also shakes a coffee and a box of confetti out of his pockets.
 
 1. **Performance review.** Memo fans of 3.
 2. **All-hands meeting.** Memo fans of 5, and every 6 s two interns arrive at the next reply-all points, up to 6 living interns.
@@ -155,7 +155,7 @@ Pickups are taken when the player comes within 0.8 tiles.
 ## Screens
 
 - Title screen: a gig poster pasted on a brick wall, with the game name "Escape the Office", the premise in one line, controls, "Press Enter".
-- Win screen: "You made it!", arrival time, time to spare, KOs, launches, longest bowl, best combo, score, best score, and seats: at least 40 minutes to spare "Backstage", at least 20 "Front row", at least 5 "Floor seats", otherwise "Nosebleeds". Behind it the concert plays: stage, light beams, confetti and a crowd waving glowing bracelets.
+- Win screen: "You made it!", arrival time, time to spare, KOs, launches, longest bowl, best combo, score, best score, and seats: at least 50 minutes to spare "Backstage", at least 30 "Front row", at least 10 "Floor seats", otherwise "Nosebleeds". Behind it the concert plays: stage, light beams, confetti and a crowd waving glowing bracelets.
 - Lose screens: the clock and health messages above, on a poster stamped "Sold out". Enter works at once.
 
 ## HUD
@@ -188,7 +188,7 @@ The look is a screen-printed gig poster: few inks, dark outlines, visible dots.
 - **The building is alive.** Coworkers who stay out of it peek over cubicle walls. They cheer while the combo is 3 or more and duck when something explodes.
 - **The show is outside.** Outer walls have windows onto the city. The sky darkens with the clock and the stadium's searchlights get closer on every floor down. Floor 13 has no windows.
 - Wall clocks show the real game time. The keycard and the open exit stand in a beam of light.
-- Textures, sprites and sound are generated in code (no assets), so both versions stay self-contained.
+- Textures, sprites and sound are generated in code (no assets), so the game stays self-contained.
 
 ## Levels
 
