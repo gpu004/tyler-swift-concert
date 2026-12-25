@@ -26,6 +26,7 @@ export const PLAYER_START_CONFETTI = 6;
 export const PLAYER_MAX_CONFETTI = 20;
 export const PLAYER_SPEED = 5;
 export const PLAYER_TURN_SPEED = 2.8;
+export const RETRY_MINUTES_STEP = 15;
 export const RETRY_HEALTH_STEP = 25;
 export const RETRY_MAX_HEALTH = 200;
 export const MERCY_SECONDS = 0.4;

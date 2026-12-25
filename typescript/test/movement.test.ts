@@ -20,30 +20,26 @@ describe("sight and movement", () => {
     }
   });
 
-  it("lets every reachable enemy catch a player who stands still", () => {
-    for (const index of LEVELS.keys()) {
+  it.each([...LEVELS.keys()])(
+    "lets every enemy on floor index %i catch a player who stands still",
+    (index) => {
       const game = createGame(index);
 
       for (const door of game.doors.values()) {
         door.openness = 1;
       }
 
-      const spawns = game.level.enemies.filter(({ kind }) => kind === "manager" || kind === "ceo");
+      game.enemies = game.level.enemies.map(({ x, y }) => createEnemy("manager", x, y, true));
 
-      const caught = spawns.filter(({ x, y }) => {
-        const enemy = createEnemy("manager", x, y, true);
-        game.enemies = [enemy];
-        let closest = Number.POSITIVE_INFINITY;
+      for (let frame = 0; frame < 60 * 40 && game.enemies.length > 0; frame += 1) {
+        updateEnemies(game, FRAME);
+        game.enemies = game.enemies.filter(
+          (enemy) => Math.hypot(enemy.x - game.player.x, enemy.y - game.player.y) > 0.9,
+        );
+      }
 
-        for (let frame = 0; frame < 60 * 40 && closest > 0.9; frame += 1) {
-          updateEnemies(game, FRAME);
-          closest = Math.hypot(enemy.x - game.player.x, enemy.y - game.player.y);
-        }
-
-        return closest <= 0.9;
-      });
-
-      expect(caught).toHaveLength(spawns.length);
-    }
-  });
+      expect(game.enemies).toEqual([]);
+    },
+    20_000,
+  );
 });

@@ -189,10 +189,9 @@ const separate = (game: Game): void => {
         continue;
       }
 
-      const push = (ENEMY_SPACING - distance) / 2;
+      const push = ENEMY_SPACING - distance;
       const pushX = distance < 0.01 ? push : (offsetX / distance) * push;
       const pushY = distance < 0.01 ? 0 : (offsetY / distance) * push;
-      moveBody(game, enemy, -pushX, -pushY);
       moveBody(game, other, pushX, pushY);
     }
   }

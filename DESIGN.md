@@ -72,7 +72,7 @@ Maps are 24x24, row 0 at the top, x is the column, y is the row. The player and 
 
 ## Enemies
 
-Enemies wake up when they can see the player (clear line of sight within 12 tiles) or get hurt, then chase, running straight at the player only when their whole body fits along the line, and following the shortest open path otherwise. They keep 0.6 tiles apart from each other. They never block the player, so a crowd can't trap them. Melee needs a clear line of sight too.
+Enemies wake up when they can see the player (clear line of sight within 12 tiles) or get hurt, then chase, running straight at the player only when their whole body fits along the line, and following the shortest open path otherwise. They keep 0.6 tiles apart from each other; the one listed later yields, so two never jam in a doorway. They never block the player, so a crowd can't trap them. Melee needs a clear line of sight too.
 
 | Tile | Enemy | Health | Speed (tiles/s) | Attack | KO minutes | Points | Drops |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -125,7 +125,7 @@ Pickups are taken when the player comes within 0.8 tiles.
 ## Losing and retrying
 
 - Health 0: "You got pulled into a meeting."
-- Enter retries the current floor with the score, KOs, vinyls and ammo it was entered with, at least 80 staples and 6 shells, the clock no later than 7:15 PM, and 100 health plus 25 for every retry of that floor in a row (up to 200).
+- Enter retries the current floor with the score, KOs, vinyls and ammo it was entered with, at least 80 staples and 6 shells, the clock no later than 7:15 PM on the first retry and 15 minutes earlier on each one after that (never before 6:30 PM), and 100 health plus 25 for every retry of that floor in a row (up to 200).
 
 ## Screens
 
@@ -242,8 +242,6 @@ Hits flash the enemy and spray paper, KOs burst into confetti, explosions, canno
 
 ### Level 4: Floor 13: This Floor Does Not Exist
 
-The lights are out: shading fades to dark three times faster than on other floors.
-
 ```text
 ########################
 #P...C....i...C....#..r#
@@ -270,6 +268,8 @@ The lights are out: shading fades to dark three times faster than on other floor
 #r....x.......h.......E#
 ########################
 ```
+
+The lights are out: shading fades to dark three times faster than on other floors.
 
 ### Level 5: Lobby: The Corner Office
 

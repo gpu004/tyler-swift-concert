@@ -97,6 +97,22 @@ describe("clock", () => {
     expect(formatClock(CONCERT_START_MINUTES)).toBe("8:00 PM");
   });
 
+  it("gives more time on each retry in a row", () => {
+    const game = empty(1);
+    game.checkpoint = { ...game.checkpoint, minutes: CONCERT_START_MINUTES - 1 };
+
+    const clocks = [1, 2, 3, 4, 5].map(() => {
+      game.minutes = CONCERT_START_MINUTES;
+      update(game, emptyInput(), FRAME);
+      update(game, { ...emptyInput(), start: true }, FRAME);
+      game.checkpoint = { ...game.checkpoint, minutes: CONCERT_START_MINUTES - 1 };
+
+      return formatClock(game.minutes);
+    });
+
+    expect(clocks).toEqual(["7:15 PM", "7:00 PM", "6:45 PM", "6:30 PM", "6:30 PM"]);
+  });
+
   it("loses after 90 idle seconds and retries the floor", () => {
     const game = empty();
     step(game, emptyInput(), 89);

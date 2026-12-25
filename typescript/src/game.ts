@@ -37,6 +37,7 @@ import {
   RETRY_HEALTH_STEP,
   RETRY_LATEST_MINUTES,
   RETRY_MAX_HEALTH,
+  RETRY_MINUTES_STEP,
   SPARE_MINUTE_POINTS,
   STAPLES_AMMO,
   VINYL_POINTS,
@@ -212,7 +213,8 @@ const retryLevel = (game: Game): void => {
   );
   game.player.staples = Math.max(PLAYER_START_STAPLES, staples);
   game.player.confetti = Math.max(PLAYER_START_CONFETTI, confetti);
-  game.minutes = Math.min(RETRY_LATEST_MINUTES, minutes);
+  const latest = RETRY_LATEST_MINUTES - (game.retries - 1) * RETRY_MINUTES_STEP;
+  game.minutes = Math.max(CLOCK_START_MINUTES, Math.min(latest, minutes));
   game.score = score;
   game.kills = kills;
   game.vinyls = vinyls;
