@@ -29,6 +29,8 @@ Open the printed URL, click the canvas to capture the mouse, press Enter. `?leve
 
 `bun run test:browser` plays the built game in headless Chrome with [Bombadil](https://github.com/antithesishq/bombadil), checking `test/bombadil.ts`. It needs Chrome installed.
 
+`bun run playtest` sends bots and random games through every floor and prints a replay command for each broken rule. `bun run play help` lists the commands for playing the real page frame by frame, with a screenshot after each call; it needs Google Chrome (set `CHROME` to use another path).
+
 ## C++ (native)
 
 ```sh
