@@ -5,7 +5,7 @@ description: Playtest the browser game to find bugs. Use when asked to play the 
 
 # Playtest
 
-Run everything from `typescript/`. The loop plays the TypeScript version. `bun run parity <driver>` checks that a native version plays the same; a bug here is in every version that matches, so look for it in `cpp/src/game.cpp` and `blood/game.blood` too.
+Run everything from `typescript/`.
 
 ## Loop
 
