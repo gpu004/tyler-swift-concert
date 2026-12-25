@@ -1,4 +1,5 @@
 #include <SDL.h>
+#include <SDL_audio.h>
 #include <SDL_error.h>
 #include <SDL_events.h>
 #include <SDL_hints.h>
@@ -28,13 +29,16 @@
 #include "escape_office/constants.hpp"
 #include "escape_office/game.hpp"
 #include "escape_office/renderer.hpp"
+#include "escape_office/synth.hpp"
 
 namespace {
 
+using escape_office::Cheat;
 using escape_office::Game;
 using escape_office::Input;
 using escape_office::Renderer;
 using escape_office::ScreenState;
+using escape_office::Synth;
 
 struct ScreenshotOptions {
   std::string path;
@@ -155,41 +159,147 @@ int runScreenshot(int argc, char** argv) {
     simulated += delta;
   }
   Renderer renderer;
-  renderer.render(game);
+  renderer.render(game, options.seconds);
   saveBitmap(options.path, renderer.pixels());
   return 0;
 }
 
-Input readInput(float deltaSeconds, float mouseDeltaX, bool usePressed,
-                bool enterPressed, bool escapePressed) {
+struct Presses {
+  bool fire = false;
+  bool dash = false;
+  bool encore = false;
+  bool enter = false;
+  bool escape = false;
+  float mouseDeltaX = 0.0F;
+  Cheat cheat = Cheat::None;
+};
+
+class CheatDetector {
+ public:
+  Cheat press(SDL_Keycode key) {
+    std::ranges::rotate(recent_, recent_.begin() + 1);
+    recent_.back() = key;
+    constexpr std::array<SDL_Keycode, 4> retro{SDLK_1, SDLK_9, SDLK_8, SDLK_9};
+    constexpr std::array<SDL_Keycode, 10> party{
+        SDLK_UP,    SDLK_UP,   SDLK_DOWN,  SDLK_DOWN, SDLK_LEFT,
+        SDLK_RIGHT, SDLK_LEFT, SDLK_RIGHT, SDLK_b,    SDLK_a};
+    if (std::equal(retro.rbegin(), retro.rend(), recent_.rbegin())) {
+      return Cheat::Retro;
+    }
+    return recent_ == party ? Cheat::Party : Cheat::None;
+  }
+
+ private:
+  std::array<SDL_Keycode, 10> recent_{};
+};
+
+void handleKey(SDL_Keycode key, Presses& presses, CheatDetector& cheats) {
+  const Cheat cheat = cheats.press(key);
+  if (cheat != Cheat::None) {
+    presses.cheat = cheat;
+  }
+  switch (key) {
+    case SDLK_LSHIFT:
+    case SDLK_RSHIFT:
+      presses.dash = true;
+      break;
+    case SDLK_e:
+    case SDLK_q:
+      presses.encore = true;
+      break;
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER:
+      presses.enter = true;
+      break;
+    case SDLK_ESCAPE:
+    case SDLK_p:
+      presses.escape = true;
+      break;
+    case SDLK_SPACE:
+      presses.fire = true;
+      break;
+    default:
+      break;
+  }
+}
+
+bool pollEvents(Presses& presses, CheatDetector& cheats) {
+  SDL_Event event{};
+  while (SDL_PollEvent(&event) != 0) {
+    if (event.type == SDL_QUIT) {
+      return false;
+    }
+    if (event.type == SDL_KEYDOWN && event.key.repeat == 0U) {
+      handleKey(event.key.keysym.sym, presses, cheats);
+    } else if (event.type == SDL_MOUSEMOTION) {
+      presses.mouseDeltaX += static_cast<float>(event.motion.xrel);
+    } else if (event.type == SDL_MOUSEBUTTONDOWN &&
+               event.button.button == SDL_BUTTON_LEFT) {
+      presses.fire = true;
+    }
+  }
+  return true;
+}
+
+Input readInput(const Presses& presses) {
   const Uint8* keyboard = SDL_GetKeyboardState(nullptr);
-  const auto pressed = [keyboard](SDL_Scancode key) {
+  const auto held = [keyboard](SDL_Scancode key) {
     return keyboard[static_cast<int>(key)] != 0U;
   };
+  const auto axis = [](bool positive, bool negative) {
+    return (positive ? 1.0F : 0.0F) - (negative ? 1.0F : 0.0F);
+  };
+  const Uint32 buttons = SDL_GetMouseState(nullptr, nullptr);
   Input input;
-  input.forward =
-      (pressed(SDL_SCANCODE_W) || pressed(SDL_SCANCODE_UP) ? 1.0F : 0.0F) -
-      (pressed(SDL_SCANCODE_S) || pressed(SDL_SCANCODE_DOWN) ? 1.0F : 0.0F);
-  input.strafe = (pressed(SDL_SCANCODE_D) ? 1.0F : 0.0F) -
-                 (pressed(SDL_SCANCODE_A) ? 1.0F : 0.0F);
-  input.turn = (pressed(SDL_SCANCODE_RIGHT) ? 1.0F : 0.0F) -
-               (pressed(SDL_SCANCODE_LEFT) ? 1.0F : 0.0F);
-  input.mouseTurn = deltaSeconds > 0.0F
-                        ? mouseDeltaX * escape_office::kMouseSensitivity /
-                              (escape_office::kPlayerTurnSpeed * deltaSeconds)
-                        : 0.0F;
-  input.run = pressed(SDL_SCANCODE_LSHIFT) || pressed(SDL_SCANCODE_RSHIFT);
-  input.fire =
-      pressed(SDL_SCANCODE_SPACE) ||
-      (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON(SDL_BUTTON_LEFT)) != 0U;
-  input.use = usePressed;
-  input.enter = enterPressed;
-  input.escape = escapePressed;
+  input.forward = axis(held(SDL_SCANCODE_W) || held(SDL_SCANCODE_UP),
+                       held(SDL_SCANCODE_S) || held(SDL_SCANCODE_DOWN));
+  input.strafe = axis(held(SDL_SCANCODE_D), held(SDL_SCANCODE_A));
+  input.turn = axis(held(SDL_SCANCODE_RIGHT), held(SDL_SCANCODE_LEFT));
+  input.mouseTurn = presses.mouseDeltaX * escape_office::kMouseSensitivity;
+  input.fire = presses.fire || held(SDL_SCANCODE_SPACE) ||
+               (buttons & SDL_BUTTON(SDL_BUTTON_LEFT)) != 0U;
+  input.confetti =
+      held(SDL_SCANCODE_F) || (buttons & SDL_BUTTON(SDL_BUTTON_RIGHT)) != 0U;
+  input.dash = presses.dash;
+  input.encore = presses.encore;
+  input.enter = presses.enter;
+  input.escape = presses.escape;
+  input.cheat = presses.cheat;
   return input;
 }
 
+SDL_AudioDeviceID openAudio() {
+  SDL_AudioSpec wanted{};
+  wanted.freq = escape_office::kSampleRate;
+  wanted.format = AUDIO_F32SYS;
+  wanted.channels = 1;
+  wanted.samples = 512;
+  const SDL_AudioDeviceID device =
+      SDL_OpenAudioDevice(nullptr, 0, &wanted, nullptr, 0);
+  if (device == 0U) {
+    std::cerr << "Playing without sound: " << SDL_GetError() << '\n';
+    return 0U;
+  }
+  SDL_PauseAudioDevice(device, 0);
+  return device;
+}
+
+void queueAudio(SDL_AudioDeviceID device, Synth& synth,
+                std::vector<float>& samples, int intensity) {
+  constexpr std::size_t targetSamples = 2048U;
+  if (device == 0U) {
+    return;
+  }
+  const std::size_t queued = SDL_GetQueuedAudioSize(device) / sizeof(float);
+  if (queued < targetSamples) {
+    synth.render(samples, targetSamples - queued, intensity);
+    SDL_QueueAudio(device, samples.data(),
+                   static_cast<Uint32>(samples.size() * sizeof(float)));
+  }
+}
+
 int runWindow() {
-  if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
     std::cerr << "SDL initialization failed: " << SDL_GetError() << '\n';
     return 1;
   }
@@ -202,8 +312,8 @@ int runWindow() {
     SDL_Quit();
     return 1;
   }
-  SDL_Renderer* sdlRenderer =
-      SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
+  SDL_Renderer* sdlRenderer = SDL_CreateRenderer(
+      window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
   if (sdlRenderer == nullptr) {
     sdlRenderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
   }
@@ -227,46 +337,33 @@ int runWindow() {
   }
   Game game;
   Renderer renderer;
-  bool running = true;
+  Synth synth;
+  CheatDetector cheats;
+  Presses presses;
+  std::vector<float> samples;
+  const SDL_AudioDeviceID audio = openAudio();
   float accumulator = 0.0F;
+  float seconds = 0.0F;
   auto previous = std::chrono::steady_clock::now();
-  while (running) {
-    bool usePressed = false;
-    bool enterPressed = false;
-    bool escapePressed = false;
-    float mouseDeltaX = 0.0F;
-    SDL_Event event{};
-    while (SDL_PollEvent(&event) != 0) {
-      if (event.type == SDL_QUIT) {
-        running = false;
-      } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0U) {
-        if (event.key.keysym.sym == SDLK_e) {
-          usePressed = true;
-        } else if (event.key.keysym.sym == SDLK_RETURN) {
-          enterPressed = true;
-        } else if (event.key.keysym.sym == SDLK_ESCAPE) {
-          escapePressed = true;
-        }
-      } else if (event.type == SDL_MOUSEMOTION) {
-        mouseDeltaX += static_cast<float>(event.motion.xrel);
-      }
-    }
+  while (pollEvents(presses, cheats)) {
     const auto current = std::chrono::steady_clock::now();
-    const float frameDelta =
-        std::chrono::duration<float>(current - previous).count();
+    const float frameDelta = std::min(
+        0.25F, std::chrono::duration<float>(current - previous).count());
     previous = current;
-    accumulator += std::min(frameDelta, 0.25F);
-    constexpr float fixedDelta = 1.0F / 60.0F;
-    bool firstStep = true;
-    while (accumulator >= fixedDelta) {
-      const Input input = readInput(
-          fixedDelta, firstStep ? mouseDeltaX : 0.0F, firstStep && usePressed,
-          firstStep && enterPressed, firstStep && escapePressed);
-      game.update(fixedDelta, input);
-      accumulator -= fixedDelta;
-      firstStep = false;
+    accumulator += frameDelta;
+    seconds += frameDelta;
+    while (accumulator >= escape_office::kFixedDelta) {
+      game.update(escape_office::kFixedDelta, readInput(presses));
+      presses = {};
+      accumulator -= escape_office::kFixedDelta;
     }
-    renderer.render(game);
+    SDL_SetRelativeMouseMode(game.state == ScreenState::Playing ? SDL_TRUE
+                                                                : SDL_FALSE);
+    for (const escape_office::SoundCue cue : game.takeSounds()) {
+      synth.play(cue);
+    }
+    queueAudio(audio, synth, samples, game.musicIntensity());
+    renderer.render(game, seconds);
     const auto& pixels = renderer.pixels();
     SDL_UpdateTexture(texture, nullptr, pixels.data(),
                       escape_office::kFramebufferWidth *
@@ -274,6 +371,9 @@ int runWindow() {
     SDL_RenderClear(sdlRenderer);
     SDL_RenderCopy(sdlRenderer, texture, nullptr, nullptr);
     SDL_RenderPresent(sdlRenderer);
+  }
+  if (audio != 0U) {
+    SDL_CloseAudioDevice(audio);
   }
   SDL_DestroyTexture(texture);
   SDL_DestroyRenderer(sdlRenderer);

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 #include <numbers>
 
 namespace escape_office {
@@ -9,63 +8,104 @@ namespace escape_office {
 inline constexpr int kFramebufferWidth = 320;
 inline constexpr int kFramebufferHeight = 200;
 inline constexpr int kViewHeight = 160;
-inline constexpr int kStatusBarHeight = 40;
-inline constexpr int kTextGlyphWidth = 5;
-inline constexpr int kTextGlyphHeight = 7;
-inline constexpr int kTextAdvance = 6;
-inline constexpr int kMapWidth = 24;
-inline constexpr int kMapHeight = 24;
-inline constexpr int kMaxHealth = 100;
-inline constexpr int kMaxStaples = 200;
-inline constexpr int kStartingStaples = 50;
-inline constexpr int kEnemyWakeDistance = 12;
-inline constexpr int kStaplerDamage = 15;
-inline constexpr int kStaplerRange = 16;
-inline constexpr int kCoffeeHealth = 25;
-inline constexpr int kStaplePickupCount = 20;
-inline constexpr int kKeycardRangeTenths = 15;
-inline constexpr int kPickupRangeTenths = 5;
-inline constexpr int kCollisionRadiusHundredths = 25;
-inline constexpr int kPlayerWalkSpeedTenths = 30;
-inline constexpr int kPlayerRunSpeedTenths = 50;
-inline constexpr int kPlayerTurnSpeedTenths = 25;
-inline constexpr int kGameSecondsPerRealSecond = 15;
-inline constexpr int kStartingClockSeconds = 18 * 60 * 60 + 30 * 60;
-inline constexpr int kShowStartSeconds = 20 * 60 * 60;
-inline constexpr int kQuickSyncSeconds = 5 * 60;
-inline constexpr int kBraceletSeconds = 10 * 60;
-inline constexpr int kStaplerCooldownMilliseconds = 350;
-inline constexpr int kKeyboardCooldownMilliseconds = 500;
-inline constexpr int kDoorSlideMilliseconds = 500;
-inline constexpr int kLevelIntroMilliseconds = 3000;
-inline constexpr int kHealthClockLoss = 0;
+inline constexpr int kMapSize = 24;
+inline constexpr std::size_t kLevelCount = 5;
 inline constexpr float kPi = std::numbers::pi_v<float>;
-inline constexpr float kPlayerRadius = 0.25F;
-inline constexpr float kEntityRadius = 0.28F;
-inline constexpr float kPickupRadius = 0.5F;
-inline constexpr float kUseRadius = 1.5F;
-inline constexpr float kPlayerWalkSpeed = 3.0F;
-inline constexpr float kPlayerRunSpeed = 5.0F;
-inline constexpr float kPlayerTurnSpeed = 2.5F;
-inline constexpr float kStaplerRangeTiles = 16.0F;
-inline constexpr float kKeyboardRangeTiles = 1.0F;
-inline constexpr float kStaplerCooldown = 0.35F;
-inline constexpr float kKeyboardCooldown = 0.5F;
-inline constexpr float kDoorSlideDuration = 0.5F;
-inline constexpr float kIntroDuration = 3.0F;
-inline constexpr float kEnemySightDistance = 12.0F;
-inline constexpr float kEnemyMeleeRange = 0.9F;
-inline constexpr float kEnemyProjectileSpeed = 6.0F;
-inline constexpr float kDistanceShadingStart = 3.0F;
-inline constexpr float kDistanceShadingScale = 0.045F;
+inline constexpr float kFieldOfView = 75.0F * kPi / 180.0F;
+inline constexpr float kMouseSensitivity = 0.0075F;
+inline constexpr float kFixedDelta = 1.0F / 60.0F;
+
+inline constexpr float kClockStartMinutes = 18.0F * 60.0F + 30.0F;
+inline constexpr float kConcertStartMinutes = 20.0F * 60.0F;
+inline constexpr float kRetryLatestMinutes = 19.0F * 60.0F + 15.0F;
+inline constexpr float kGameMinutesPerSecond = 1.0F;
+inline constexpr float kClockWarningMinutes = 15.0F;
+inline constexpr float kBraceletMinutes = 10.0F;
+inline constexpr float kBackstageMinutes = 40.0F;
 inline constexpr float kFrontRowMinutes = 20.0F;
 inline constexpr float kFloorSeatsMinutes = 5.0F;
-inline constexpr float kCameraPlaneScale = 0.66F;
-inline constexpr float kVerticalFieldOfViewScale = 0.72F;
-inline constexpr float kSpriteDepthOffset = 0.1F;
-inline constexpr float kFloorPatternScale = 8.0F;
-inline constexpr float kWallTextureScale = 8.0F;
-inline constexpr float kMouseSensitivity = 0.0075F;
-inline constexpr std::size_t kLevelCount = 3;
+inline constexpr int kSpareMinutePoints = 100;
+
+inline constexpr int kMaxHealth = 100;
+inline constexpr int kStartingStaples = 80;
+inline constexpr int kMaxStaples = 200;
+inline constexpr int kStartingConfetti = 6;
+inline constexpr int kMaxConfetti = 20;
+inline constexpr float kPlayerSpeed = 5.0F;
+inline constexpr float kPlayerTurnSpeed = 2.8F;
+inline constexpr float kRetryMinutesStep = 15.0F;
+inline constexpr int kRetryHealthStep = 25;
+inline constexpr int kRetryMaxHealth = 200;
+inline constexpr float kMercySeconds = 0.4F;
+inline constexpr int kFloorClearHealth = 40;
+inline constexpr float kBodyRadius = 0.25F;
+inline constexpr float kPickupRange = 0.8F;
+
+inline constexpr int kStaplerDamage = 10;
+inline constexpr float kStaplerCooldown = 0.14F;
+inline constexpr float kStaplerRange = 16.0F;
+inline constexpr int kKeyboardDamage = 25;
+inline constexpr float kKeyboardCooldown = 0.4F;
+inline constexpr float kKeyboardRange = 1.6F;
+inline constexpr float kKeyboardArc = 0.8F;
+inline constexpr int kConfettiPellets = 8;
+inline constexpr float kConfettiSpread = 0.36F;
+inline constexpr int kConfettiDamage = 10;
+inline constexpr float kConfettiCooldown = 0.65F;
+inline constexpr float kConfettiRange = 9.0F;
+inline constexpr float kPrinterHitRadius = 0.4F;
+
+inline constexpr float kDashSpeed = 14.0F;
+inline constexpr float kDashSeconds = 0.2F;
+inline constexpr float kDashCooldown = 0.9F;
+inline constexpr int kDashDamage = 20;
+inline constexpr float kDashRange = 0.8F;
+
+inline constexpr float kComboSeconds = 4.0F;
+inline constexpr int kMaxMultiplier = 8;
+inline constexpr int kEncoreFull = 100;
+inline constexpr int kEncorePerKo = 10;
+inline constexpr float kEncoreSeconds = 6.0F;
+inline constexpr float kEncoreSpeed = 1.25F;
+
+inline constexpr int kCoffeeHealth = 25;
+inline constexpr int kStaplesAmmo = 20;
+inline constexpr int kConfettiAmmo = 3;
+
+inline constexpr float kPrinterRange = 2.5F;
+inline constexpr int kPrinterEnemyDamage = 60;
+inline constexpr int kPrinterPlayerDamage = 15;
+
+inline constexpr float kDoorOpenSeconds = 0.25F;
+inline constexpr float kDoorRange = 1.8F;
+inline constexpr float kDoorCloseRange = 1.0F;
+inline constexpr float kExitRange = 1.2F;
+inline constexpr float kElevatorSeconds = 10.0F;
+inline constexpr float kElevatorWaveSeconds = 5.0F;
+inline constexpr float kSightRange = 12.0F;
+inline constexpr float kMeleeRange = 0.9F;
+inline constexpr float kMeleeReach = 1.2F;
+inline constexpr float kMeleeWindup = 0.3F;
+inline constexpr float kEnemySpacing = 0.6F;
+inline constexpr float kMemoSpeed = 7.0F;
+inline constexpr float kMemoRadius = 0.2F;
+inline constexpr float kMemoFanStep = 0.22F;
+inline constexpr int kAllHandsFan = 5;
+inline constexpr float kReturnRange = 0.9F;
+inline constexpr int kReturnedMemoDamage = 40;
+inline constexpr float kHrPreferredDistance = 4.0F;
+inline constexpr float kSummonSeconds = 6.0F;
+inline constexpr int kSummonCount = 2;
+inline constexpr int kSummonMaxInterns = 6;
+inline constexpr float kKnockbackDecay = 8.0F;
+inline constexpr float kMessageSeconds = 2.5F;
+inline constexpr float kIdleSeconds = 13.0F;
+inline constexpr std::size_t kMaxParticles = 400;
+inline constexpr std::size_t kMaxPopups = 5;
+
+inline constexpr int kLuckyKo = 13;
+inline constexpr int kLuckyPoints = 1300;
+inline constexpr int kVinylPoints = 1300;
+inline constexpr int kCatHealth = 13;
 
 }

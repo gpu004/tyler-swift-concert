@@ -19,7 +19,7 @@ mapfile -t cpp_files < <(find src tests -type f -name '*.cpp' | sort)
 uvx --from clang-tidy==18.1.8 clang-tidy -p build "${cpp_files[@]}"
 ctest --test-dir build --output-on-failure
 
-for state_level in title:1 play:1 play:2 play:3 win:3 lose:3; do
+for state_level in title:1 play:1 play:2 play:3 play:4 play:5 win:5 lose:3; do
   state="${state_level%%:*}"
   level="${state_level##*:}"
   SDL_VIDEODRIVER=dummy ./build/escape_office \

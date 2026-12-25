@@ -402,7 +402,7 @@ const drawPopups = (context: Context, game: Game): void => {
 
 const drawOverlayFlashes = (context: Context, game: Game): void => {
   if (game.damageFlash > 0) {
-    context.fillStyle = `rgba(229,57,53,${(game.damageFlash * 0.9).toFixed(3)})`;
+    context.fillStyle = `rgba(229,57,53,${(game.damageFlash * 0.7).toFixed(3)})`;
     context.fillRect(0, 0, SCREEN_WIDTH, STATUS_BAR_TOP);
   }
 

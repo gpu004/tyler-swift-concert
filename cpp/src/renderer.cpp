@@ -5,643 +5,848 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "escape_office/constants.hpp"
+#include "escape_office/font.hpp"
 #include "escape_office/game.hpp"
+#include "escape_office/sprites.hpp"
 
 namespace escape_office {
 namespace {
 
-constexpr std::uint32_t kBlack = 0xFF090D13U;
-constexpr std::uint32_t kWhite = 0xFFF1F2E9U;
-constexpr std::uint32_t kMuted = 0xFFAEB9B8U;
-constexpr std::uint32_t kRed = 0xFFE6554FU;
-constexpr std::uint32_t kGold = 0xFFF2C75CU;
-constexpr std::uint32_t kTeal = 0xFF4BC5B7U;
-constexpr std::uint32_t kPanel = 0xFF111A22U;
-constexpr std::uint32_t kPanelLight = 0xFF24323AU;
-constexpr std::uint32_t kHorizon = 0xFF171D22U;
-constexpr int kHorizonY = 80;
-constexpr int kLevelNameY = 162;
-constexpr int kMessageY = 193;
-constexpr int kHudTop = kViewHeight;
-constexpr int kCrosshairSize = 5;
-constexpr int kTitleScale = 3;
-constexpr float kCameraDepthNear = 0.12F;
-constexpr float kSpriteCullDistance = 18.0F;
+constexpr std::uint32_t kInk = 0xFF0B0710U;
+constexpr std::uint32_t kWhite = 0xFFFFFFFFU;
+constexpr std::uint32_t kMuted = 0xFFBDB3C7U;
+constexpr std::uint32_t kPink = 0xFFFF4FA3U;
+constexpr std::uint32_t kGold = 0xFFFFD54FU;
+constexpr std::uint32_t kRed = 0xFFE53935U;
+constexpr std::uint32_t kGreen = 0xFF7CF29CU;
+constexpr std::uint32_t kCyan = 0xFF7CF2FFU;
+constexpr std::uint32_t kPanel = 0xFF2A2430U;
+constexpr std::array<std::uint32_t, 6> kConfettiPalette{
+    kPink, kGold, kCyan, kGreen, kWhite, 0xFFEAE4D8U};
+constexpr float kHorizon = static_cast<float>(kViewHeight) / 2.0F;
+constexpr float kHalfWidth = static_cast<float>(kFramebufferWidth) / 2.0F;
+constexpr float kFogDistance = 14.0F;
+constexpr int kCenterX = kFramebufferWidth / 2;
+constexpr int kCenterY = kViewHeight / 2;
 
-std::uint32_t color(std::uint8_t red, std::uint8_t green, std::uint8_t blue) {
-  return 0xFF000000U | (static_cast<std::uint32_t>(red) << 16U) |
-         (static_cast<std::uint32_t>(green) << 8U) |
-         static_cast<std::uint32_t>(blue);
+std::size_t pixelIndex(int x, int y) {
+  return (static_cast<std::size_t>(y) *
+          static_cast<std::size_t>(kFramebufferWidth)) +
+         static_cast<std::size_t>(x);
 }
 
-std::uint32_t shade(std::uint32_t value, float factor) {
-  const auto red = static_cast<std::uint8_t>(
-      static_cast<float>((value >> 16U) & 0xFFU) * factor);
-  const auto green = static_cast<std::uint8_t>(
-      static_cast<float>((value >> 8U) & 0xFFU) * factor);
-  const auto blue =
-      static_cast<std::uint8_t>(static_cast<float>(value & 0xFFU) * factor);
-  return color(red, green, blue);
+float planeLength() {
+  static const float length = std::tan(kFieldOfView / 2.0F);
+  return length;
 }
 
-std::array<std::string_view, static_cast<std::size_t>(kTextGlyphHeight)> glyph(
-    char character) {
-  switch (character) {
-    case 'A':
-      return {"01110", "10001", "10001", "11111", "10001", "10001", "10001"};
-    case 'B':
-      return {"11110", "10001", "10001", "11110", "10001", "10001", "11110"};
-    case 'C':
-      return {"01111", "10000", "10000", "10000", "10000", "10000", "01111"};
-    case 'D':
-      return {"11110", "10001", "10001", "10001", "10001", "10001", "11110"};
-    case 'E':
-      return {"11111", "10000", "10000", "11110", "10000", "10000", "11111"};
-    case 'F':
-      return {"11111", "10000", "10000", "11110", "10000", "10000", "10000"};
-    case 'G':
-      return {"01111", "10000", "10000", "10111", "10001", "10001", "01111"};
-    case 'H':
-      return {"10001", "10001", "10001", "11111", "10001", "10001", "10001"};
-    case 'I':
-      return {"11111", "00100", "00100", "00100", "00100", "00100", "11111"};
-    case 'J':
-      return {"00111", "00010", "00010", "00010", "00010", "10010", "01100"};
-    case 'K':
-      return {"10001", "10010", "10100", "11000", "10100", "10010", "10001"};
-    case 'L':
-      return {"10000", "10000", "10000", "10000", "10000", "10000", "11111"};
-    case 'M':
-      return {"10001", "11011", "10101", "10101", "10001", "10001", "10001"};
-    case 'N':
-      return {"10001", "11001", "11001", "10101", "10011", "10011", "10001"};
-    case 'O':
-      return {"01110", "10001", "10001", "10001", "10001", "10001", "01110"};
-    case 'P':
-      return {"11110", "10001", "10001", "11110", "10000", "10000", "10000"};
-    case 'Q':
-      return {"01110", "10001", "10001", "10001", "10101", "10010", "01101"};
-    case 'R':
-      return {"11110", "10001", "10001", "11110", "10100", "10010", "10001"};
-    case 'S':
-      return {"01111", "10000", "10000", "01110", "00001", "00001", "11110"};
-    case 'T':
-      return {"11111", "00100", "00100", "00100", "00100", "00100", "00100"};
-    case 'U':
-      return {"10001", "10001", "10001", "10001", "10001", "10001", "01110"};
-    case 'V':
-      return {"10001", "10001", "10001", "10001", "10001", "01010", "00100"};
-    case 'W':
-      return {"10001", "10001", "10001", "10101", "10101", "11011", "10001"};
-    case 'X':
-      return {"10001", "10001", "01010", "00100", "01010", "10001", "10001"};
-    case 'Y':
-      return {"10001", "10001", "01010", "00100", "00100", "00100", "00100"};
-    case 'Z':
-      return {"11111", "00001", "00010", "00100", "01000", "10000", "11111"};
-    case '0':
-      return {"01110", "10001", "10011", "10101", "11001", "10001", "01110"};
-    case '1':
-      return {"00100", "01100", "00100", "00100", "00100", "00100", "01110"};
-    case '2':
-      return {"01110", "10001", "00001", "00010", "00100", "01000", "11111"};
-    case '3':
-      return {"11110", "00001", "00001", "01110", "00001", "00001", "11110"};
-    case '4':
-      return {"00010", "00110", "01010", "10010", "11111", "00010", "00010"};
-    case '5':
-      return {"11111", "10000", "10000", "11110", "00001", "00001", "11110"};
-    case '6':
-      return {"01110", "10000", "10000", "11110", "10001", "10001", "01110"};
-    case '7':
-      return {"11111", "00001", "00010", "00100", "01000", "01000", "01000"};
-    case '8':
-      return {"01110", "10001", "10001", "01110", "10001", "10001", "01110"};
-    case '9':
-      return {"01110", "10001", "10001", "01111", "00001", "00001", "01110"};
-    case ':':
-      return {"00000", "00100", "00100", "00000", "00100", "00100", "00000"};
-    case '.':
-      return {"00000", "00000", "00000", "00000", "00000", "00110", "00110"};
-    case ',':
-      return {"00000", "00000", "00000", "00000", "00110", "00100", "01000"};
-    case '\'':
-      return {"00100", "00100", "00000", "00000", "00000", "00000", "00000"};
-    case '-':
-      return {"00000", "00000", "00000", "11111", "00000", "00000", "00000"};
-    case '!':
-      return {"00100", "00100", "00100", "00100", "00100", "00000", "00100"};
-    case '+':
-      return {"00000", "00100", "00100", "11111", "00100", "00100", "00000"};
-    case '/':
-      return {"00001", "00010", "00010", "00100", "01000", "01000", "10000"};
-    default:
-      return {"00000", "00000", "00000", "00000", "00000", "00000", "00000"};
+float projection() { return kHalfWidth / planeLength(); }
+
+float channel(std::uint32_t color, unsigned int shift) {
+  return static_cast<float>((color >> shift) & 0xFFU);
+}
+
+std::uint32_t pack(float red, float green, float blue) {
+  const auto byte = [](float value) {
+    return static_cast<std::uint32_t>(std::clamp(value, 0.0F, 255.0F));
+  };
+  return 0xFF000000U | (byte(red) << 16U) | (byte(green) << 8U) | byte(blue);
+}
+
+std::uint32_t shade(std::uint32_t color, float light) {
+  return pack(channel(color, 16U) * light, channel(color, 8U) * light,
+              channel(color, 0U) * light);
+}
+
+std::uint32_t mix(std::uint32_t from, std::uint32_t to, float amount) {
+  const auto part = [from, to, amount](unsigned int shift) {
+    return channel(from, shift) +
+           ((channel(to, shift) - channel(from, shift)) * amount);
+  };
+  return pack(part(16U), part(8U), part(0U));
+}
+
+std::uint32_t rainbow(float phase) {
+  return pack(150.0F + (std::sin(phase) * 105.0F),
+              150.0F + (std::sin(phase + 2.1F) * 105.0F),
+              150.0F + (std::sin(phase + 4.2F) * 105.0F));
+}
+
+float fog(float distance, float reach) {
+  return std::max(reach < kFogDistance ? 0.07F : 0.22F,
+                  1.0F - (distance / reach));
+}
+
+float fogDistance(const Game& game) {
+  if (!game.level().dark || game.encoreTimer > 0.0F) {
+    return kFogDistance;
   }
+  return game.player.attackTimer > 0.0F ? kFogDistance * 0.6F
+                                        : kFogDistance / 3.0F;
 }
 
-std::uint32_t wallColor(char tile, int textureX, int textureY, bool side) {
-  const int x = textureX % 8;
-  const int y = textureY % 8;
-  const float sideShade = side ? 0.78F : 1.0F;
-  std::uint32_t base = 0xFF7D8583U;
-  bool accent = false;
-  switch (tile) {
-    case 'C':
-      base = 0xFF586D83U;
-      accent = y == 0 || y == 4 || (x == 1 && y > 4);
-      break;
-    case 'G':
-      base = 0xFF84C7CDU;
-      accent = x == 0 || x == 7 || y == 0 || y == 7;
-      break;
-    case 'W':
-      base = 0xFFE5E4D9U;
-      accent = (x == 1 && y == 3) || (x == 5 && y == 6) || (x == 6 && y == 2) ||
-               (x == 2 && y == 4);
-      break;
-    case 'D':
-      base = 0xFF805137U;
-      accent = x == 0 || x == 7 || y == 0 || y == 7 || x == 6;
-      break;
-    default:
-      base = 0xFF747D7BU;
-      accent = x == 0 || x == 7 || y == 0 || y == 7 ||
-               ((x == 3 || x == 4) && y == 3);
-      break;
+Pose poseFor(const Enemy& enemy) {
+  if (!enemy.alive) {
+    return Pose::Dead;
   }
-  if (accent) {
-    if (tile == 'W') {
-      base = 0xFF28747CU;
-    } else if (tile == 'G') {
-      base = 0xFFB5E4E3U;
-    } else {
-      base = 0xFF313B42U;
-    }
+  if (enemy.attackTimer > 0.0F || enemy.windup > 0.0F) {
+    return Pose::Attack;
   }
-  return shade(base, sideShade);
+  return static_cast<int>(enemy.walkPhase) % 2 == 0 ? Pose::WalkLeft
+                                                    : Pose::WalkRight;
 }
 
-struct SpriteProjection {
-  float depth = 0.0F;
-  int screenX = 0;
-  int width = 0;
-  int height = 0;
-  int centerY = 0;
-  EnemyType enemyType = EnemyType::Intern;
-  PickupType pickupType = PickupType::Coffee;
-  bool isEnemy = false;
-  bool corpse = false;
-  bool isProjectile = false;
-};
+float pulse(float value) { return value - std::floor(value); }
+
+int textWidth(std::string_view value, int scale) {
+  return (static_cast<int>(value.size()) * kGlyphAdvance * scale) - scale;
+}
 
 }
 
 Renderer::Renderer()
-    : pixels_(static_cast<std::size_t>(kFramebufferWidth * kFramebufferHeight),
-              kBlack),
-      depthBuffer_(static_cast<std::size_t>(kFramebufferWidth), 32.0F) {}
+    : pixels_(static_cast<std::size_t>(kFramebufferWidth) *
+                  static_cast<std::size_t>(kFramebufferHeight),
+              kInk),
+      depth_(static_cast<std::size_t>(kFramebufferWidth), 0.0F) {}
 
-void Renderer::render(const Game& game) {
+const std::vector<std::uint32_t>& Renderer::pixels() const { return pixels_; }
+
+void Renderer::render(const Game& game, float seconds) {
   if (game.state == ScreenState::Title) {
-    renderTitle();
+    renderTitle(game, seconds);
     return;
   }
   if (game.state == ScreenState::Win) {
-    renderWin(game);
+    renderWin(game, seconds);
     return;
   }
   if (game.state == ScreenState::Lose) {
     renderLose(game);
     return;
   }
-  renderWorld(game);
-  renderSprites(game);
-  renderHud(game);
+  const float angle =
+      game.player.angle + (std::sin(game.time * 70.0F) * game.shake * 0.05F);
+  Camera camera;
+  camera.position = game.player.position;
+  camera.direction = {std::cos(angle), std::sin(angle)};
+  camera.plane = {-camera.direction.y * planeLength(),
+                  camera.direction.x * planeLength()};
+  camera.reach = fogDistance(game);
+  renderFloor(camera);
+  renderWalls(game, camera);
+  renderSprites(game, camera);
+  renderParticles(game, camera);
+  if (game.retro) {
+    applyRetro();
+  }
+  if (game.party || game.encoreTimer > 0.0F) {
+    applyDisco(game.time);
+  }
+  applyShake(game);
+  applyFlash(kRed, game.damageFlash * 0.7F);
+  applyFlash(kGold, game.pickupFlash * 0.6F);
+  renderHud(game, seconds);
   if (game.state == ScreenState::Paused) {
-    rectangle(0, 0, kFramebufferWidth, kViewHeight, 0xAA080D11U);
-    text(137, 68, "PAUSED", kWhite);
-    text(98, 80, "PRESS ESC TO RETURN", kMuted);
+    renderPaused();
   }
 }
 
-const std::vector<std::uint32_t>& Renderer::pixels() const { return pixels_; }
-
-void Renderer::renderWorld(const Game& game) {
-  for (int y = 0; y < kViewHeight; ++y) {
+void Renderer::renderFloor(const Camera& camera) {
+  const Vec2 left{camera.direction.x - camera.plane.x,
+                  camera.direction.y - camera.plane.y};
+  for (int y = (kViewHeight / 2) + 1; y < kViewHeight; ++y) {
+    const float distance =
+        0.5F * projection() / (static_cast<float>(y) - kHorizon);
+    const float light = fog(distance, camera.reach);
+    const float step = distance / kHalfWidth;
+    Vec2 world{camera.position.x + (distance * left.x),
+               camera.position.y + (distance * left.y)};
     for (int x = 0; x < kFramebufferWidth; ++x) {
-      std::uint32_t pixelColor = kHorizon;
-      if (y < kHorizonY) {
-        const int ceilingPattern = ((x / 24) + (y / 12)) % 2;
-        pixelColor = ceilingPattern == 0 ? 0xFF454B4CU : 0xFF3E4445U;
-        if (y % 12 == 0 || x % 24 == 0) {
-          pixelColor = 0xFF252D30U;
-        }
-      } else {
-        const int carpetPattern = ((x / 5) + (y / 4)) % 2;
-        pixelColor = carpetPattern == 0 ? 0xFF403D39U : 0xFF49433CU;
-        if (y % 16 == 0) {
-          pixelColor = 0xFF302F2D;
-        }
-      }
-      pixel(x, y, pixelColor);
+      const float u = pulse(world.x);
+      const float v = pulse(world.y);
+      pixel(x, y, shade(assets_.carpet().sample(u, v), light));
+      pixel(x, kViewHeight - 1 - y,
+            shade(assets_.ceiling().sample(u, v), light * 0.9F));
+      world.x += camera.plane.x * step;
+      world.y += camera.plane.y * step;
     }
   }
-  const float directionX = std::cos(game.player.angle);
-  const float directionY = std::sin(game.player.angle);
-  const float planeX = -directionY * kCameraPlaneScale;
-  const float planeY = directionX * kCameraPlaneScale;
+}
+
+void Renderer::renderWalls(const Game& game, const Camera& camera) {
   for (int column = 0; column < kFramebufferWidth; ++column) {
-    const float cameraX = (2.0F * static_cast<float>(column) /
-                           static_cast<float>(kFramebufferWidth)) -
-                          1.0F;
-    const float rayX = directionX + (planeX * cameraX);
-    const float rayY = directionY + (planeY * cameraX);
-    int mapX = static_cast<int>(std::floor(game.player.position.x));
-    int mapY = static_cast<int>(std::floor(game.player.position.y));
-    const float deltaX = rayX == 0.0F ? 1.0e30F : std::abs(1.0F / rayX);
-    const float deltaY = rayY == 0.0F ? 1.0e30F : std::abs(1.0F / rayY);
-    const int stepX = rayX < 0.0F ? -1 : 1;
-    const int stepY = rayY < 0.0F ? -1 : 1;
-    float sideDistanceX =
-        rayX < 0.0F
-            ? (game.player.position.x - static_cast<float>(mapX)) * deltaX
-            : (static_cast<float>(mapX + 1) - game.player.position.x) * deltaX;
-    float sideDistanceY =
-        rayY < 0.0F
-            ? (game.player.position.y - static_cast<float>(mapY)) * deltaY
-            : (static_cast<float>(mapY + 1) - game.player.position.y) * deltaY;
-    bool side = false;
+    const float lens = (static_cast<float>(column) / kHalfWidth) - 1.0F;
+    const Vec2 ray{camera.direction.x + (camera.plane.x * lens),
+                   camera.direction.y + (camera.plane.y * lens)};
+    int mapX = static_cast<int>(std::floor(camera.position.x));
+    int mapY = static_cast<int>(std::floor(camera.position.y));
+    const float deltaX = ray.x == 0.0F ? 1.0e30F : std::abs(1.0F / ray.x);
+    const float deltaY = ray.y == 0.0F ? 1.0e30F : std::abs(1.0F / ray.y);
+    const float insideX = pulse(camera.position.x);
+    const float insideY = pulse(camera.position.y);
+    float sideX = (ray.x < 0.0F ? insideX : 1.0F - insideX) * deltaX;
+    float sideY = (ray.y < 0.0F ? insideY : 1.0F - insideY) * deltaY;
+    float distance = 0.0F;
+    float u = 0.0F;
+    bool vertical = false;
     char tile = '#';
-    float perpendicularDistance = 32.0F;
-    for (int iteration = 0; iteration < kMapWidth * kMapHeight; ++iteration) {
-      if (sideDistanceX < sideDistanceY) {
-        sideDistanceX += deltaX;
-        mapX += stepX;
-        side = false;
+    for (int steps = 0; steps < kMapSize * 2; ++steps) {
+      vertical = sideX >= sideY;
+      if (vertical) {
+        distance = sideY;
+        sideY += deltaY;
+        mapY += ray.y < 0.0F ? -1 : 1;
       } else {
-        sideDistanceY += deltaY;
-        mapY += stepY;
-        side = true;
+        distance = sideX;
+        sideX += deltaX;
+        mapX += ray.x < 0.0F ? -1 : 1;
       }
       tile = game.tileAt(mapX, mapY);
-      const bool solid =
-          tile == '#' || tile == 'C' || tile == 'G' || tile == 'W' ||
-          (tile == 'D' && game.doorProgress[static_cast<std::size_t>(
-                              mapY)][static_cast<std::size_t>(mapX)] < 1.0F);
-      if (solid) {
-        perpendicularDistance =
-            std::max(kCameraDepthNear,
-                     side ? sideDistanceY - deltaY : sideDistanceX - deltaX);
-        break;
-      }
-      if (std::min(sideDistanceX, sideDistanceY) > 32.0F) {
-        break;
-      }
-    }
-    depthBuffer_[static_cast<std::size_t>(column)] = perpendicularDistance;
-    const int wallHeight = static_cast<int>(static_cast<float>(kViewHeight) /
-                                            perpendicularDistance);
-    const int drawStart = std::max(0, (kViewHeight - wallHeight) / 2);
-    const int drawEnd =
-        std::min(kViewHeight - 1, (kViewHeight + wallHeight) / 2);
-    const float hitX = game.player.position.x + (rayX * perpendicularDistance);
-    const float hitY = game.player.position.y + (rayY * perpendicularDistance);
-    float wallCoordinate = side ? hitX : hitY;
-    wallCoordinate -= std::floor(wallCoordinate);
-    if (side ? rayY > 0.0F : rayX < 0.0F) {
-      wallCoordinate = 1.0F - wallCoordinate;
-    }
-    const int textureX = static_cast<int>(wallCoordinate * kWallTextureScale);
-    const float shading = std::clamp(
-        1.0F / (1.0F +
-                std::max(0.0F, perpendicularDistance - kDistanceShadingStart) *
-                    kDistanceShadingScale),
-        0.38F, 1.0F);
-    for (int y = drawStart; y <= drawEnd; ++y) {
-      const int textureY =
-          (y * static_cast<int>(kWallTextureScale)) / std::max(1, wallHeight);
-      pixel(column, y,
-            shade(wallColor(tile, textureX, textureY, side), shading));
-    }
-  }
-  const int centerX = kFramebufferWidth / 2;
-  const int centerY = kViewHeight / 2;
-  rectangle(centerX - kCrosshairSize, centerY, kCrosshairSize * 2 + 1, 1,
-            0xDD080C0EU);
-  rectangle(centerX, centerY - kCrosshairSize, 1, kCrosshairSize * 2 + 1,
-            0xDD080C0EU);
-  rectangle(centerX - 2, centerY, 5, 1, kGold);
-  rectangle(centerX, centerY - 2, 1, 5, kGold);
-}
-
-void Renderer::renderSprites(const Game& game) {
-  const float directionX = std::cos(game.player.angle);
-  const float directionY = std::sin(game.player.angle);
-  const float planeX = -directionY * kCameraPlaneScale;
-  const float planeY = directionX * kCameraPlaneScale;
-  const float determinant = (planeX * directionY) - (directionX * planeY);
-  std::vector<SpriteProjection> sprites;
-  for (const Enemy& enemy : game.enemies) {
-    const float dx = enemy.position.x - game.player.position.x;
-    const float dy = enemy.position.y - game.player.position.y;
-    if (std::sqrt((dx * dx) + (dy * dy)) > kSpriteCullDistance) {
-      continue;
-    }
-    const float transformX = (directionY * dx - directionX * dy) / determinant;
-    const float transformY = (-planeY * dx + planeX * dy) / determinant;
-    if (transformY <= kCameraDepthNear) {
-      continue;
-    }
-    const int screenX =
-        static_cast<int>((static_cast<float>(kFramebufferWidth) / 2.0F) *
-                         (1.0F + (transformX / transformY)));
-    const int height = std::max(
-        1, static_cast<int>(static_cast<float>(kViewHeight) / transformY *
-                            (enemy.type == EnemyType::Ceo ? 1.35F : 0.72F)));
-    const int width = std::max(1, height / 2);
-    sprites.push_back({transformY, screenX, width, height, kViewHeight / 2,
-                       enemy.type, PickupType::Coffee, true, !enemy.alive,
-                       false});
-  }
-  for (const Pickup& pickup : game.pickups) {
-    if (!pickup.active) {
-      continue;
-    }
-    const float dx = pickup.position.x - game.player.position.x;
-    const float dy = pickup.position.y - game.player.position.y;
-    const float transformX = (directionY * dx - directionX * dy) / determinant;
-    const float transformY = (-planeY * dx + planeX * dy) / determinant;
-    if (transformY <= kCameraDepthNear) {
-      continue;
-    }
-    const int screenX =
-        static_cast<int>((static_cast<float>(kFramebufferWidth) / 2.0F) *
-                         (1.0F + (transformX / transformY)));
-    const int height =
-        std::max(1, static_cast<int>(static_cast<float>(kViewHeight) /
-                                     (transformY * 2.6F)));
-    sprites.push_back({transformY, screenX, height, height, kViewHeight / 2,
-                       EnemyType::Intern, pickup.type, false, false, false});
-  }
-  for (const Projectile& projectile : game.projectiles) {
-    const float dx = projectile.position.x - game.player.position.x;
-    const float dy = projectile.position.y - game.player.position.y;
-    const float transformX = (directionY * dx - directionX * dy) / determinant;
-    const float transformY = (-planeY * dx + planeX * dy) / determinant;
-    if (!projectile.active || transformY <= kCameraDepthNear) {
-      continue;
-    }
-    const int screenX =
-        static_cast<int>((static_cast<float>(kFramebufferWidth) / 2.0F) *
-                         (1.0F + (transformX / transformY)));
-    const int size = std::max(2, static_cast<int>(12.0F / transformY));
-    sprites.push_back({transformY, screenX, size, size, kViewHeight / 2,
-                       EnemyType::Intern, PickupType::Coffee, false, false,
-                       true});
-  }
-  std::sort(sprites.begin(), sprites.end(),
-            [](const SpriteProjection& first, const SpriteProjection& second) {
-              return first.depth > second.depth;
-            });
-  for (const SpriteProjection& sprite : sprites) {
-    const int left = sprite.screenX - sprite.width / 2;
-    const int top = sprite.centerY - sprite.height / 2;
-    for (int stripe = 0; stripe < sprite.width; ++stripe) {
-      const int screenX = left + stripe;
-      if (screenX < 0 || screenX >= kFramebufferWidth ||
-          sprite.depth >= depthBuffer_[static_cast<std::size_t>(screenX)]) {
+      if (tile == '.') {
         continue;
       }
-      const float u = static_cast<float>(stripe) /
-                      static_cast<float>(std::max(1, sprite.width));
-      for (int localY = 0; localY < sprite.height; ++localY) {
-        const int screenY = top + localY;
-        if (screenY < 0 || screenY >= kViewHeight) {
+      u = pulse(vertical ? camera.position.x + (distance * ray.x)
+                         : camera.position.y + (distance * ray.y));
+      if (tile == 'D' || tile == 'S') {
+        const float open = game.doorProgress[static_cast<std::size_t>(mapY)]
+                                            [static_cast<std::size_t>(mapX)];
+        if (u < open) {
           continue;
         }
-        const float v = static_cast<float>(localY) /
-                        static_cast<float>(std::max(1, sprite.height));
-        if (sprite.isProjectile) {
-          if ((u > 0.15F && u < 0.85F) && (v > 0.2F && v < 0.8F)) {
-            pixel(screenX, screenY, 0xFFFFE8A0U);
-          }
-          continue;
-        }
-        if (sprite.isEnemy) {
-          const bool isCorpse = sprite.corpse;
-          const float groundY = static_cast<float>(screenY - top) /
-                                static_cast<float>(std::max(1, sprite.height));
-          if (isCorpse && groundY < 0.78F) {
-            continue;
-          }
-          const float uScaled = isCorpse ? std::abs(u - 0.5F) * 2.0F : u;
-          const float vScaled = isCorpse ? groundY : v;
-          std::uint32_t base = 0xFF3C9A72U;
-          if (sprite.enemyType == EnemyType::Manager) {
-            base = 0xFF5A79A7U;
-          } else if (sprite.enemyType == EnemyType::Hr) {
-            base = 0xFFC66D73U;
-          } else if (sprite.enemyType == EnemyType::Ceo) {
-            base = 0xFF754A91U;
-          }
-          if (isCorpse) {
-            base = 0xFF55514CU;
-          }
-          const bool body = uScaled > 0.17F && uScaled < 0.83F &&
-                            vScaled > 0.36F && vScaled < 0.98F;
-          const bool head = uScaled > 0.32F && uScaled < 0.68F &&
-                            vScaled > 0.08F && vScaled < 0.4F;
-          if (body) {
-            std::uint32_t bodyColor = base;
-            if (sprite.enemyType == EnemyType::Manager && uScaled > 0.47F &&
-                uScaled < 0.55F && vScaled > 0.42F && vScaled < 0.78F) {
-              bodyColor = 0xFFE5D8C5U;
-            }
-            if (sprite.enemyType == EnemyType::Hr && uScaled > 0.57F &&
-                uScaled < 0.82F && vScaled > 0.45F && vScaled < 0.73F) {
-              bodyColor = 0xFFE9D9B9U;
-            }
-            pixel(screenX, screenY, bodyColor);
-          } else if (head) {
-            pixel(screenX, screenY, isCorpse ? base : 0xFFD1A887U);
-          }
-        } else {
-          bool visible = false;
-          if (sprite.pickupType == PickupType::Coffee) {
-            visible = u > 0.18F && u < 0.82F && v > 0.25F && v < 0.88F;
-          } else if (sprite.pickupType == PickupType::Staples) {
-            visible = u > 0.12F && u < 0.88F && v > 0.35F && v < 0.68F;
-          } else if (sprite.pickupType == PickupType::Keycard) {
-            visible = u > 0.05F && u < 0.95F && v > 0.32F && v < 0.68F;
-          } else {
-            visible = u > 0.1F && u < 0.9F && v > 0.2F && v < 0.8F &&
-                      (u < 0.3F || u > 0.7F || v < 0.35F || v > 0.65F);
-          }
-          if (visible) {
-            std::uint32_t pickupColor = 0xFF865C3EU;
-            if (sprite.pickupType == PickupType::Staples) {
-              pickupColor = 0xFFC1C9D0U;
-            } else if (sprite.pickupType == PickupType::Keycard) {
-              pickupColor = kGold;
-            } else if (sprite.pickupType == PickupType::Bracelet) {
-              pickupColor = 0xFFF06C9AU;
-            }
-            if (sprite.pickupType == PickupType::Coffee && v < 0.36F) {
-              pickupColor = 0xFFF0D7A2U;
-            } else if (sprite.pickupType == PickupType::Keycard && u > 0.68F &&
-                       v > 0.4F && v < 0.6F) {
-              pickupColor = 0xFF52616CU;
-            }
-            pixel(screenX, screenY, pickupColor);
-          }
+        u -= open;
+      }
+      break;
+    }
+    if (vertical ? ray.y > 0.0F : ray.x < 0.0F) {
+      u = 1.0F - u;
+    }
+    distance = std::max(distance, 0.01F);
+    depth_[static_cast<std::size_t>(column)] = distance;
+    const Picture& texture =
+        tile == 'E' ? assets_.exitDoor(game.level().exitName == "elevator")
+                    : assets_.wall(tile);
+    const float height = projection() / distance;
+    const float top = kHorizon - (height / 2.0F);
+    const float light = fog(distance, camera.reach) * (vertical ? 0.8F : 1.0F);
+    const int start = static_cast<int>(std::ceil(std::max(0.0F, top)));
+    const int end = static_cast<int>(
+        std::ceil(std::min(static_cast<float>(kViewHeight), top + height)));
+    for (int y = start; y < end; ++y) {
+      const float v = (static_cast<float>(y) - top) / height;
+      pixel(column, y, shade(texture.sample(u, v), light));
+    }
+  }
+}
+
+void Renderer::renderSprite(const Camera& camera, const Picture& picture,
+                            Vec2 position, float size, float lift, float hurt) {
+  const float dx = position.x - camera.position.x;
+  const float dy = position.y - camera.position.y;
+  const float depth = (dx * camera.direction.x) + (dy * camera.direction.y);
+  if (depth <= 0.1F) {
+    return;
+  }
+  const float scale = projection() / depth;
+  const float across = (dy * camera.direction.x) - (dx * camera.direction.y);
+  const float extent = scale * size;
+  const float left = kHalfWidth + (across * scale) - (extent / 2.0F);
+  const float bottom = kHorizon + (scale * (0.5F - lift));
+  const float top = bottom - extent;
+  const float light = fog(depth, camera.reach);
+  const auto bound = [](float value, int limit) {
+    return static_cast<int>(
+        std::ceil(std::clamp(value, 0.0F, static_cast<float>(limit))));
+  };
+  const int endX = bound(left + extent, kFramebufferWidth);
+  const int endY = bound(bottom, kViewHeight);
+  for (int x = bound(left, kFramebufferWidth); x < endX; ++x) {
+    if (depth >= depth_[static_cast<std::size_t>(x)]) {
+      continue;
+    }
+    for (int y = bound(top, kViewHeight); y < endY; ++y) {
+      const std::uint32_t color =
+          picture.sample((static_cast<float>(x) - left) / extent,
+                         (static_cast<float>(y) - top) / extent);
+      if (color != 0U) {
+        pixel(x, y, mix(shade(color, light), 0xFFFF2020U, hurt));
+      }
+    }
+  }
+}
+
+void Renderer::renderSprites(const Game& game, const Camera& camera) {
+  struct Billboard {
+    const Picture* picture = nullptr;
+    Vec2 position;
+    float size = 1.0F;
+    float lift = 0.0F;
+    float hurt = 0.0F;
+    float distance = 0.0F;
+  };
+  std::vector<Billboard> billboards;
+  const auto add = [&billboards, &camera](const Picture& picture, Vec2 position,
+                                          float size, float lift, float hurt) {
+    billboards.push_back({&picture, position, size, lift, hurt,
+                          distanceBetween(position, camera.position)});
+  };
+  for (const Enemy& enemy : game.enemies) {
+    const float glow = enemy.windup > 0.0F ? 0.25F : 0.0F;
+    add(assets_.enemy(enemy.type, poseFor(enemy)), enemy.position,
+        enemy.type == EnemyType::Ceo ? 1.2F : 1.0F, 0.0F,
+        enemy.hurtTimer > 0.0F ? 0.55F : glow);
+  }
+  for (const Pickup& pickup : game.pickups) {
+    const bool cat = pickup.type == PickupType::Cat;
+    if (pickup.active || cat) {
+      const bool big = pickup.type == PickupType::Vinyl ||
+                       pickup.type == PickupType::Keycard;
+      const float hover =
+          0.06F + (std::sin((game.time * 4.0F) + pickup.position.x) * 0.04F);
+      add(assets_.pickup(pickup.type), pickup.position, big ? 0.5F : 0.4F,
+          cat ? 0.0F : hover, 0.0F);
+    }
+  }
+  for (const Printer& printer : game.printers) {
+    add(assets_.printer(printer.exploded), printer.position, 0.65F, 0.0F, 0.0F);
+  }
+  for (const Memo& memo : game.memos) {
+    add(assets_.memo(), memo.position, 0.3F, 0.35F, 0.0F);
+  }
+  std::ranges::sort(billboards, [](const Billboard& a, const Billboard& b) {
+    return a.distance > b.distance;
+  });
+  for (const Billboard& item : billboards) {
+    renderSprite(camera, *item.picture, item.position, item.size, item.lift,
+                 item.hurt);
+  }
+}
+
+void Renderer::renderParticles(const Game& game, const Camera& camera) {
+  for (const Particle& particle : game.particles) {
+    const float dx = particle.position.x - camera.position.x;
+    const float dy = particle.position.y - camera.position.y;
+    const float depth = (dx * camera.direction.x) + (dy * camera.direction.y);
+    if (depth < 0.2F) {
+      continue;
+    }
+    const float scale = projection() / depth;
+    const float across = (dy * camera.direction.x) - (dx * camera.direction.y);
+    const int x = static_cast<int>(std::floor(kHalfWidth + (across * scale)));
+    const int y = static_cast<int>(
+        std::floor(kHorizon + ((0.5F - particle.height) * scale)));
+    const int size =
+        std::clamp(static_cast<int>(std::round(scale * 0.03F)), 1, 6);
+    for (int column = std::max(0, x);
+         column < std::min(kFramebufferWidth, x + size); ++column) {
+      if (depth < depth_[static_cast<std::size_t>(column)]) {
+        for (int row = y; row < std::min(kViewHeight, y + size); ++row) {
+          pixel(column, row,
+                kConfettiPalette[static_cast<std::size_t>(particle.color)]);
         }
       }
     }
   }
 }
 
-void Renderer::renderHud(const Game& game) {
-  rectangle(0, kHudTop, kFramebufferWidth, kStatusBarHeight, kPanel);
-  rectangle(0, kHudTop, kFramebufferWidth, 2, kPanelLight);
-  rectangle(8, 169, 59, 22, kPanelLight);
-  rectangle(75, 169, 64, 22, kPanelLight);
-  rectangle(147, 169, 78, 22, kPanelLight);
-  rectangle(235, 169, 77, 22, kPanelLight);
-  text(12, 172, "HEALTH", kMuted);
-  text(12, 181, std::to_string(game.player.health), kWhite);
-  text(79, 172, "STAPLES", kMuted);
-  text(79, 181, std::to_string(game.player.staples), kWhite);
-  text(151, 172, "TIME", kMuted);
-  text(151, 181, game.clockText(), game.minutesToShow() < 15 ? kRed : kGold);
-  text(239, 172, "FLOOR", kMuted);
-  text(239, 181, std::to_string(game.currentLevel + 1U), kWhite);
-  text(10, kLevelNameY, game.levelName(), kMuted);
-  if (game.player.hasKeycard) {
-    rectangle(134, 174, 8, 12, kGold);
-    rectangle(136, 177, 3, 2, kPanel);
-  }
-  text(10, kMessageY, game.statusMessage(), kTeal);
-  if (game.player.staples == 0) {
-    rectangle(145, 149, 30, 8, 0xFF48545CU);
-    rectangle(148, 142, 24, 8, 0xFF8F9CA0U);
-    rectangle(151, 144, 3, 2, 0xFFD4D8D6U);
-    rectangle(158, 144, 3, 2, 0xFFD4D8D6U);
-    rectangle(165, 144, 3, 2, 0xFFD4D8D6U);
-  } else {
-    rectangle(145, 152, 30, 7, 0xFF41352DU);
-    rectangle(151, 145, 20, 9, 0xFF6C4935U);
-    rectangle(147, 139, 24, 7, 0xFF987557U);
-    rectangle(151, 133, 15, 6, 0xFFBC9670U);
-    rectangle(147, 145, 5, 8, 0xFF342C25U);
-    rectangle(164, 136, 4, 3, 0xFFD9B67EU);
-  }
-  if (game.player.hasKeycard) {
-    text(270, 154, "KEYCARD", kGold);
+void Renderer::applyRetro() {
+  const std::size_t count = static_cast<std::size_t>(kFramebufferWidth) *
+                            static_cast<std::size_t>(kViewHeight);
+  for (std::size_t index = 0; index < count; ++index) {
+    const std::uint32_t color = pixels_[index];
+    const float light =
+        (channel(color, 16U) + channel(color, 8U) + channel(color, 0U)) /
+        765.0F;
+    pixels_[index] =
+        index < count / 2U
+            ? pack(24.0F + (light * 310.0F), light * light * 150.0F,
+                   70.0F + (light * 150.0F))
+            : pack(light * 130.0F, light * 380.0F, 70.0F + (light * 330.0F));
   }
 }
 
-void Renderer::renderTitle() {
-  fill(0xFF0D171DU);
-  for (int y = 0; y < kFramebufferHeight; ++y) {
-    const float factor = 0.42F + (static_cast<float>(y) / 500.0F);
+void Renderer::applyDisco(float time) {
+  for (int y = 0; y < kViewHeight; ++y) {
     for (int x = 0; x < kFramebufferWidth; ++x) {
-      if ((x + y) % 17 == 0) {
-        pixel(x, y, shade(0xFF1B3438U, factor));
-      }
+      const float phase = (static_cast<float>(x) * 0.02F) + (time * 5.0F);
+      std::uint32_t& color = pixels_[pixelIndex(x, y)];
+      color =
+          pack(channel(color, 16U) * (0.85F + (std::sin(phase) * 0.35F)),
+               channel(color, 8U) * (0.85F + (std::sin(phase + 2.1F) * 0.35F)),
+               channel(color, 0U) * (0.85F + (std::sin(phase + 4.2F) * 0.35F)));
     }
-  }
-  rectangle(26, 24, 268, 150, 0xE6111B22U);
-  rectangle(29, 27, 262, 144, 0xFF17242BU);
-  rectangle(29, 27, 262, 2, kTeal);
-  text(76, 44, "ESCAPE THE", kMuted, 2);
-  text(59, 66, "OFFICE", kGold, kTitleScale);
-  text(73, 104, "STUCK ON 42, CONCERT AT 8 PM", kWhite);
-  text(52, 119, "WASD MOVE  ARROWS TURN  SHIFT RUN", kMuted);
-  text(52, 130, "SPACE FIRE  E USE  ENTER START", kMuted);
-  text(89, 151, "PRESS ENTER", kTeal);
-  for (int x = 0; x < 15; ++x) {
-    rectangle(38 + (x * 17), 91, 9, 3, x % 3 == 0 ? kGold : kTeal);
   }
 }
 
-void Renderer::renderWin(const Game& game) {
-  fill(0xFF111922U);
-  rectangle(22, 22, 276, 156, 0xFF1A2A2DU);
-  rectangle(25, 25, 270, 150, 0xFF23363AU);
-  rectangle(25, 25, 270, 3, kGold);
-  text(96, 42, "YOU MADE IT!", kGold, 2);
-  text(73, 78, "ARRIVAL " + game.clockText(), kWhite);
-  text(67, 93, "TIME TO SPARE " + std::to_string(game.minutesToShow()) + " MIN",
-       kMuted);
-  text(77, 108, "ENEMIES DEFEATED " + std::to_string(game.enemiesDefeated()),
-       kMuted);
-  text(102, 132, game.ratingText(), kTeal, 2);
-  text(104, 157, "PRESS ENTER", kWhite);
+void Renderer::applyFlash(std::uint32_t color, float amount) {
+  if (amount <= 0.0F) {
+    return;
+  }
+  for (int y = 0; y < kViewHeight; ++y) {
+    for (int x = 0; x < kFramebufferWidth; ++x) {
+      blend(x, y, color, amount);
+    }
+  }
+}
+
+void Renderer::applyShake(const Game& game) {
+  const int drop = static_cast<int>(
+      std::round(std::abs(std::sin(game.time * 55.0F)) * game.shake * 10.0F));
+  if (drop > 0) {
+    const auto offset = static_cast<std::ptrdiff_t>(drop) * kFramebufferWidth;
+    const auto end =
+        static_cast<std::ptrdiff_t>(kViewHeight) * kFramebufferWidth;
+    std::copy_backward(pixels_.begin(), pixels_.begin() + (end - offset),
+                       pixels_.begin() + end);
+  }
+}
+
+void Renderer::renderWeapon(const Game& game) {
+  const Player& player = game.player;
+  const int bobX = static_cast<int>(std::sin(player.walkPhase) * 3.0F);
+  const int bobY =
+      static_cast<int>(std::abs(std::cos(player.walkPhase)) * 3.0F);
+  const int recoil = player.attackTimer > 0.0F ? 4 : 0;
+  constexpr std::uint32_t skin = 0xFFF1C27DU;
+  if (player.attackTimer > 0.0F && player.weapon == Weapon::Confetti) {
+    const float kick = player.attackTimer * 70.0F;
+    polygon({{151.0F, 160.0F},
+             {142.0F, 113.0F + kick},
+             {178.0F, 113.0F + kick},
+             {169.0F, 160.0F}},
+            0xFF7B1FA2U, 1.0F);
+    rectangle(144, 122 + static_cast<int>(kick), 32, 4, kGold);
+    rectangle(144, 146, 10, 14, skin);
+    rectangle(166, 146, 10, 14, skin);
+  } else if (player.staples > 0 || game.encoreTimer > 0.0F) {
+    const int x = 146 + bobX;
+    const int y = 134 + bobY + recoil;
+    const auto left = static_cast<float>(x);
+    const auto top = static_cast<float>(y);
+    rectangle(x + 2, y + 16, 60, 10, 0xFF3A3A3AU);
+    polygon({{left, top + 12.0F},
+             {left + 62.0F, top + static_cast<float>(recoil)},
+             {left + 65.0F, top + 6.0F + static_cast<float>(recoil)},
+             {left, top + 19.0F}},
+            0xFFC62828U, 1.0F);
+    rectangle(x, y + 17, 64, 3, 0xFF8E0000U);
+    rectangle(x + 54, y + 8 + recoil, 10, 2, 0xFFCFD8DCU);
+    rectangle(x + 8, y + 5 + (recoil / 2), 32, 12, skin);
+    rectangle(x + 6, y + 13, 20, 14, 0xFFE0AC69U);
+    rectangle(x + 5, y + 21, 22, 3, kPink);
+    rectangle(x + 9, y + 21, 3, 3, kGold);
+    rectangle(x + 16, y + 21, 3, 3, kCyan);
+  } else {
+    const int x = 150 + bobX - (recoil * 8);
+    const int y = 130 + bobY - (recoil * 3);
+    rectangle(x, y, 78, 26, 0xFF263238U);
+    for (int key = 0; key < 39; ++key) {
+      rectangle(x + 3 + ((key % 13) * 6), y + 3 + ((key / 13) * 7), 4, 5,
+                key % 7 == 0 ? kPink : 0xFFCFD8DCU);
+    }
+  }
+}
+
+void Renderer::renderCrosshair(const Game& game) {
+  rectangle(kCenterX - 5, kCenterY, 3, 1, kWhite);
+  rectangle(kCenterX + 3, kCenterY, 3, 1, kWhite);
+  rectangle(kCenterX, kCenterY - 5, 1, 3, kWhite);
+  rectangle(kCenterX, kCenterY + 3, 1, 3, kWhite);
+  const float dash = 1.0F - (game.player.dashCooldown / kDashCooldown);
+  rectangle(kCenterX - 5, kCenterY + 8, static_cast<int>(dash * 11.0F), 1,
+            dash >= 1.0F ? kCyan : kMuted);
+  if (game.hitMarker > 0.0F) {
+    for (int step = 3; step < 7; ++step) {
+      pixel(kCenterX + step, kCenterY + step, kPink);
+      pixel(kCenterX - step, kCenterY + step, kPink);
+      pixel(kCenterX + step, kCenterY - step, kPink);
+      pixel(kCenterX - step, kCenterY - step, kPink);
+    }
+  }
+  if (game.player.dashTimer > 0.0F) {
+    for (int line = 0; line < 24; ++line) {
+      const float angle =
+          (static_cast<float>(line) / 24.0F * 2.0F * kPi) + (game.time * 9.0F);
+      for (int step = 0; step < 60; ++step) {
+        const float radius = 85.0F + (static_cast<float>(step) * 1.5F);
+        const int x = kCenterX + static_cast<int>(std::cos(angle) * radius);
+        const int y =
+            kCenterY + static_cast<int>(std::sin(angle) * radius * 0.6F);
+        if (y >= 0 && y < kViewHeight) {
+          blend(x, y, kWhite, 0.5F);
+        }
+      }
+    }
+  }
+}
+
+void Renderer::renderObjective(const Game& game) {
+  const Objective goal = game.objective();
+  const Vec2 position = game.player.position;
+  const Vec2 way =
+      distanceBetween(goal.target, position) < 1.5F
+          ? Vec2{goal.target.x - position.x, goal.target.y - position.y}
+          : flowDirection(game.flowField(goal.target, true), position);
+  const float angle = std::atan2(way.y, way.x) - game.player.angle;
+  const auto corner = [angle](float x, float y) {
+    return Vec2{static_cast<float>(kCenterX) + (x * std::cos(angle)) -
+                    (y * std::sin(angle)),
+                9.0F + (x * std::sin(angle)) + (y * std::cos(angle))};
+  };
+  polygon({corner(0.0F, -7.0F), corner(5.0F, 5.0F), corner(0.0F, 2.0F),
+           corner(-5.0F, 5.0F)},
+          kGold, 1.0F);
+  centered(kCenterX, 19, goal.text, kWhite);
+}
+
+void Renderer::renderMinimap(const Game& game, float seconds) {
+  constexpr int cell = 2;
+  constexpr int left = kFramebufferWidth - (kMapSize * cell) - 4;
+  constexpr int top = 4;
+  const auto dot = [this](Vec2 point, int size, std::uint32_t color) {
+    rectangle(left + static_cast<int>(point.x * cell) - (size / 2),
+              top + static_cast<int>(point.y * cell) - (size / 2), size, size,
+              color);
+  };
+  for (int y = 0; y < kMapSize * cell; ++y) {
+    for (int x = 0; x < kMapSize * cell; ++x) {
+      const char tile = game.tileAt(x / cell, y / cell);
+      if (tile == '.') {
+        blend(left + x, top + y, kInk, 0.55F);
+      } else if (tile == 'D') {
+        pixel(left + x, top + y, 0xFFC98A4BU);
+      } else if (tile == 'E') {
+        pixel(left + x, top + y, kGreen);
+      } else {
+        blend(left + x, top + y, 0xFFD6CCE0U, 0.65F);
+      }
+    }
+  }
+  for (const Enemy& enemy : game.enemies) {
+    if (enemy.awake && enemy.alive) {
+      dot(enemy.position, enemy.type == EnemyType::Ceo ? 4 : 2, 0xFFFF5A5AU);
+    }
+  }
+  dot(game.objective().target, pulse(seconds * 2.0F) < 0.5F ? 4 : 2, kGold);
+  const Vec2 player = game.player.position;
+  dot(player, 3, kCyan);
+  dot({player.x + std::cos(game.player.angle),
+       player.y + std::sin(game.player.angle)},
+      1, kCyan);
+}
+
+void Renderer::renderCombo(const Game& game) {
+  if (game.combo >= 2) {
+    text(6, 6, "x" + std::to_string(game.combo), kPink, 2);
+    text(6, 23, "COMBO", kWhite);
+    rectangle(6, 32, static_cast<int>(game.comboTimer / kComboSeconds * 36.0F),
+              2, kGold);
+  }
+  for (const Enemy& enemy : game.enemies) {
+    if (enemy.type == EnemyType::Ceo && enemy.awake && enemy.alive) {
+      rectangle(80, 40, 160, 9, kInk);
+      rectangle(81, 41, (158 * enemy.health) / statsFor(EnemyType::Ceo).health,
+                7, game.allHands ? kRed : 0xFFB388FFU);
+      centered(kCenterX, 41, "THE CEO", kWhite);
+    }
+  }
+}
+
+void Renderer::renderFace(const Game& game, float seconds) {
+  constexpr int x = 146;
+  constexpr int y = 165;
+  const float health =
+      static_cast<float>(game.player.health) / static_cast<float>(kMaxHealth);
+  const int look = static_cast<int>(std::round(std::sin(seconds * 1.4F)));
+  rectangle(x, y, 28, 31, 0xFF1A141EU);
+  rectangle(x + 5, y + 5, 18, 21, 0xFFF1C27DU);
+  rectangle(x + 4, y + 2, 20, 5, 0xFF8D5524U);
+  rectangle(x + 4, y + 2, 3, 14, 0xFF8D5524U);
+  rectangle(x + 21, y + 2, 3, 14, 0xFF8D5524U);
+  rectangle(x + 9 + look, y + 11, 3, 3, kWhite);
+  rectangle(x + 16 + look, y + 11, 3, 3, kWhite);
+  rectangle(x + 10 + look, y + 12, 1, 2, kInk);
+  rectangle(x + 17 + look, y + 12, 1, 2, kInk);
+  const bool pained = game.damageFlash > 0.0F || health <= 0.3F;
+  rectangle(x + 11, y + 20, 7, pained ? 3 : 1, 0xFF7B1F1FU);
+  if (!pained && health > 0.6F) {
+    rectangle(x + 10, y + 19, 1, 1, 0xFF7B1F1FU);
+    rectangle(x + 18, y + 19, 1, 1, 0xFF7B1F1FU);
+  }
+  if (health <= 0.6F) {
+    rectangle(x + 7, y + 16, 2, 2, kRed);
+  }
+}
+
+void Renderer::renderStatusBar(const Game& game, float seconds) {
+  const auto panel = [this](int x, int width, std::string_view label,
+                            std::string_view value, std::uint32_t color) {
+    rectangle(x, 164, width, 33, kPanel);
+    centered(x + (width / 2), 168, value, color, 2);
+    centered(x + (width / 2), 187, label, kMuted);
+  };
+  const Player& player = game.player;
+  const bool warning = game.minutesLeft() < kClockWarningMinutes;
+  const std::uint32_t alarm = pulse(seconds * 2.0F) < 0.5F ? kWhite : kRed;
+  rectangle(0, kViewHeight, kFramebufferWidth, 40, 0xFF1E1824U);
+  rectangle(0, kViewHeight, kFramebufferWidth, 1, kPink);
+  panel(3, 44, "HEALTH", std::to_string(player.health),
+        player.health > 30 ? kGold : kRed);
+  panel(49, 46, "STAPLES", std::to_string(player.staples), kGold);
+  panel(97, 47, "SHELLS", std::to_string(player.confetti),
+        player.confetti > 0 ? kPink : kRed);
+  renderFace(game, seconds);
+  const std::string clock = game.clockText();
+  panel(176, 52, "FLOOR " + std::to_string(game.currentLevel + 1U) + "/5",
+        std::string_view(clock).substr(0, clock.size() - 3U),
+        warning ? alarm : kGreen);
+  const std::string score = std::to_string(game.score);
+  text(317 - textWidth(score, 2), 166, score, 0xFF9AD0FFU, 2);
+  const bool ready = game.encoreMeter >= kEncoreFull || game.encoreTimer > 0.0F;
+  rectangle(231, 185, 86, 11, kInk);
+  rectangle(231, 185, static_cast<int>(game.encoreFraction() * 86.0F), 11,
+            ready ? rainbow(seconds * 6.0F) : kPink);
+  centered(274, 187, game.encoreMeter >= kEncoreFull ? "E: ENCORE!" : "ENCORE",
+           kWhite);
+}
+
+void Renderer::renderHud(const Game& game, float seconds) {
+  renderWeapon(game);
+  renderCrosshair(game);
+  renderObjective(game);
+  renderCombo(game);
+  renderMinimap(game, seconds);
+  int row = 0;
+  for (const Popup& popup : game.popups) {
+    const int rise = static_cast<int>((1.0F - popup.life) * 8.0F);
+    text(kCenterX + 13, kCenterY - 9 - (row * 9) - rise, popup.text,
+         row == 0 ? kGold : kWhite);
+    ++row;
+  }
+  if (game.messageTimer > 0.0F) {
+    centered(kCenterX, 30, game.message, kGold);
+  }
+  renderStatusBar(game, seconds);
+}
+
+void Renderer::renderPaused() {
+  for (int y = 0; y < kFramebufferHeight; ++y) {
+    for (int x = 0; x < kFramebufferWidth; ++x) {
+      blend(x, y, kInk, 0.7F);
+    }
+  }
+  centered(kCenterX, 66, "PAUSED", kGold, 3);
+  centered(kCenterX, 98, "THE CLOCK IS NOT RUNNING. HYDRATE.", kWhite);
+  centered(kCenterX, 112, "PRESS ENTER TO RESUME", kMuted);
+}
+
+void Renderer::renderTitle(const Game& game, float seconds) {
+  for (int y = 0; y < kFramebufferHeight; ++y) {
+    const float fade = static_cast<float>(y) / 200.0F;
+    rectangle(0, y, kFramebufferWidth, 1,
+              mix(game.retro ? 0xFF0F3A6BU : 0xFF3A1047U, kInk, fade));
+  }
+  for (int beam = 0; beam < 5; ++beam) {
+    const auto offset = static_cast<float>(beam);
+    const float sway = std::sin((seconds * 0.7F) + (offset * 1.3F)) * 40.0F;
+    const float base = 40.0F + (offset * 60.0F);
+    polygon({{base, 200.0F},
+             {base - 20.0F + sway, 0.0F},
+             {base + 20.0F + sway, 0.0F}},
+            beam % 2 == 0 ? kPink : kCyan, 0.1F);
+  }
+  for (int building = 0; building < 16; ++building) {
+    const int height = 27 + ((building * 53) % 43);
+    rectangle(building * 21, 200 - height, 19, height, 0xFF140F1CU);
+    rectangle((building * 21) + 4, 206 - height, 2, 3, 0xFF8F7A38U);
+    rectangle((building * 21) + 11, 214 - height, 2, 3, 0xFF8F7A38U);
+  }
+  const int bounce = static_cast<int>(std::sin(seconds * 3.3F) * 2.0F);
+  centered(kCenterX, 18 + bounce, "ESCAPE THE OFFICE", kPink, 3);
+  centered(kCenterX, 48, "IT'S 6:30. THE TAYLOR SWIFT CONCERT IS AT 8:00.",
+           kWhite);
+  centered(kCenterX, 60, "EVERY KO BUYS BACK TIME. SO MAKE SOME NOISE.", kGold);
+  constexpr std::array<std::array<std::string_view, 2>, 6> controls{
+      {{"WASD + MOUSE", "MOVE AND LOOK"},
+       {"LEFT CLICK / SPACE", "STAPLE"},
+       {"RIGHT CLICK / F", "CONFETTI CANNON"},
+       {"SHIFT", "CHAIR DASH (RAMS, DODGES)"},
+       {"E", "ENCORE, WHEN FULL"},
+       {"ESC", "PAUSE"}}};
+  int row = 0;
+  for (const auto& [keys, action] : controls) {
+    const int y = 80 + (row * 11);
+    text(142 - textWidth(keys, 1), y, keys, kCyan);
+    text(152, y, action, kWhite);
+    ++row;
+  }
+  if (pulse(seconds) < 0.6F) {
+    centered(kCenterX, 156, "PRESS ENTER", kGreen, 2);
+  }
+  if (game.retro) {
+    centered(100, 178, "1989 MODE", kGold);
+  }
+  if (game.party) {
+    centered(220, 178, "PARTY MODE", kGold);
+  }
+}
+
+void Renderer::renderConcert(float seconds) {
+  fill(0xFF1A0B26U);
+  for (int beam = 0; beam < 9; ++beam) {
+    const auto offset = static_cast<float>(beam);
+    const float sway = std::sin((seconds * 1.4F) + offset) * 66.0F;
+    polygon({{27.0F + (offset * 33.0F), 0.0F},
+             {(offset * 40.0F) + sway - 20.0F, 146.0F},
+             {(offset * 40.0F) + sway + 20.0F, 146.0F}},
+            rainbow((offset * 0.8F) + seconds), 0.2F);
+  }
+  rectangle(47, 133, 226, 20, 0xFF2C1440U);
+  for (int bulb = 0; bulb < 34; ++bulb) {
+    const bool lit = (bulb + static_cast<int>(seconds * 6.0F)) % 3 == 0;
+    rectangle(48 + (bulb * 7) - (bulb / 3), 134, 3, 2, lit ? kGold : kPink);
+  }
+  for (int person = 0; person < 75; ++person) {
+    const int row = person % 3;
+    const auto offset = static_cast<float>(person);
+    const float hop =
+        std::abs(std::sin((seconds * 6.9F) + (offset * 1.7F))) * 5.0F;
+    const int x = ((person / 3) * 13) + (row * 4);
+    const int y = 160 + (row * 12) - static_cast<int>(hop);
+    const std::uint32_t body = row == 0 ? 0xFF0D0614U : 0xFF160C20U;
+    rectangle(x, y, 9, 46, body);
+    rectangle(x + 1, y - 6, 7, 7, body);
+    rectangle(x + 8, y - 12, 2, 14, body);
+    rectangle(x + 7, y - 13, 4, 2, rainbow((seconds * 2.0F) + offset));
+  }
+  for (int piece = 0; piece < 130; ++piece) {
+    const auto offset = static_cast<float>(piece);
+    const float fall =
+        (offset * 29.0F) +
+        (seconds * (20.0F + (static_cast<float>(piece % 7) * 7.0F)));
+    const float drift = std::sin((seconds * 2.0F) + offset) * 10.0F;
+    rectangle(
+        static_cast<int>(std::fmod((offset * 43.0F) + drift + 10.0F, 320.0F)),
+        static_cast<int>(std::fmod(fall, 200.0F)), 2, 2,
+        kConfettiPalette[static_cast<std::size_t>(piece % 5)]);
+  }
+}
+
+void Renderer::renderWin(const Game& game, float seconds) {
+  renderConcert(seconds);
+  for (int y = 10; y < 128; ++y) {
+    for (int x = 40; x < 280; ++x) {
+      blend(x, y, kInk, 0.65F);
+    }
+  }
+  const int spare = std::max(0, static_cast<int>(game.minutesLeft()));
+  centered(kCenterX, 16, "YOU MADE IT!", kPink, 3);
+  centered(
+      kCenterX, 43,
+      game.clockText() + ", " + std::to_string(spare) + " MINUTES TO SPARE",
+      kWhite);
+  centered(kCenterX, 57, "SEATS: " + game.seatsText(), kGold, 2);
+  centered(kCenterX, 79,
+           "SCORE " + std::to_string(game.score) +
+               (game.score >= game.bestScore ? "  NEW BEST!" : ""),
+           0xFF9AD0FFU);
+  centered(kCenterX, 90, "BEST " + std::to_string(game.bestScore), kMuted);
+  centered(kCenterX, 101,
+           "KOS " + std::to_string(game.kills) + "  COMBO X" +
+               std::to_string(game.bestCombo) + "  VINYLS " +
+               std::to_string(game.vinyls) + "/5",
+           kMuted);
+  centered(kCenterX, 115, "PRESS ENTER TO CLOCK IN AGAIN", kGreen);
 }
 
 void Renderer::renderLose(const Game& game) {
-  fill(0xFF160F13U);
-  rectangle(24, 29, 272, 142, 0xFF2B1B20U);
-  rectangle(27, 32, 266, 136, 0xFF3A2329U);
-  rectangle(27, 32, 266, 3, kRed);
-  text(89, 53, "GAME OVER", kRed, 2);
-  const std::string headline = game.clockHour() >= 20
-                                   ? "THE SHOW STARTED WITHOUT YOU"
-                                   : "YOU GOT PULLED INTO A MEETING";
-  text(headline.size() > 28U ? 46 : 54, 85, headline, kWhite);
-  text(115, 105, "TIME " + game.clockText(), kMuted);
-  text(111, 120, "HEALTH " + std::to_string(game.player.health), kMuted);
-  text(104, 149, "PRESS ENTER", kGold);
+  constexpr std::array<std::string_view, 5> tips{
+      "TIP: DASH THROUGH MEMOS TO RETURN THEM.",
+      "TIP: PRINTERS EXPLODE. INTERNS HATE THAT.",
+      "TIP: A FULL ENCORE MAKES YOU UNTOUCHABLE.",
+      "TIP: CONFETTI UP CLOSE ENDS MOST MEETINGS.",
+      "TIP: SOME WHITEBOARDS HAVE A LUCKY NUMBER."};
+  fill(0xFF260A0FU);
+  centered(kCenterX, 38, "NOT TONIGHT", kRed, 3);
+  centered(kCenterX, 72, game.lossReason, kWhite);
+  centered(kCenterX, 88,
+           "KOS " + std::to_string(game.kills) + "  SCORE " +
+               std::to_string(game.score),
+           kMuted);
+  centered(kCenterX, 110,
+           tips[static_cast<std::size_t>(game.kills) % tips.size()], kGold);
+  centered(kCenterX, 142, "ENTER: RETRY THIS FLOOR", kGreen, 2);
 }
 
-void Renderer::fill(std::uint32_t colorValue) {
-  std::fill(pixels_.begin(), pixels_.end(), colorValue);
-}
+void Renderer::fill(std::uint32_t color) { std::ranges::fill(pixels_, color); }
 
 void Renderer::rectangle(int x, int y, int width, int height,
-                         std::uint32_t colorValue) {
-  for (int offsetY = 0; offsetY < height; ++offsetY) {
-    for (int offsetX = 0; offsetX < width; ++offsetX) {
-      pixel(x + offsetX, y + offsetY, colorValue);
+                         std::uint32_t color) {
+  for (int row = y; row < y + height; ++row) {
+    for (int column = x; column < x + width; ++column) {
+      pixel(column, row, color);
     }
   }
 }
 
-void Renderer::pixel(int x, int y, std::uint32_t colorValue) {
-  if (x < 0 || y < 0 || x >= kFramebufferWidth || y >= kFramebufferHeight) {
-    return;
-  }
-  const std::size_t index = (static_cast<std::size_t>(y) *
-                             static_cast<std::size_t>(kFramebufferWidth)) +
-                            static_cast<std::size_t>(x);
-  pixels_[index] = colorValue;
-}
-
-void Renderer::text(int x, int y, const std::string& value,
-                    std::uint32_t colorValue, int scale) {
-  int cursorX = x;
-  for (const char rawCharacter : value) {
-    const char character = rawCharacter >= 'a' && rawCharacter <= 'z'
-                               ? static_cast<char>(rawCharacter - 'a' + 'A')
-                               : rawCharacter;
-    const auto bitmap = glyph(character);
-    for (std::size_t row = 0; row < bitmap.size(); ++row) {
-      for (std::size_t column = 0; column < bitmap[row].size(); ++column) {
-        if (bitmap[row][column] == '1') {
-          rectangle(cursorX + (static_cast<int>(column) * scale),
-                    y + (static_cast<int>(row) * scale), scale, scale,
-                    colorValue);
-        }
+void Renderer::polygon(std::initializer_list<Vec2> points, std::uint32_t color,
+                       float opacity) {
+  const auto [left, right] = std::ranges::minmax(points, {}, &Vec2::x);
+  const auto [top, bottom] = std::ranges::minmax(points, {}, &Vec2::y);
+  for (int y = static_cast<int>(top.y); y <= static_cast<int>(bottom.y); ++y) {
+    for (int x = static_cast<int>(left.x); x <= static_cast<int>(right.x);
+         ++x) {
+      if (insidePolygon(points, {static_cast<float>(x) + 0.5F,
+                                 static_cast<float>(y) + 0.5F})) {
+        blend(x, y, color, opacity);
       }
     }
-    cursorX += kTextAdvance * scale;
   }
+}
+
+void Renderer::pixel(int x, int y, std::uint32_t color) {
+  if (x >= 0 && y >= 0 && x < kFramebufferWidth && y < kFramebufferHeight) {
+    pixels_[pixelIndex(x, y)] = color;
+  }
+}
+
+void Renderer::blend(int x, int y, std::uint32_t color, float opacity) {
+  if (x >= 0 && y >= 0 && x < kFramebufferWidth && y < kFramebufferHeight) {
+    std::uint32_t& target = pixels_[pixelIndex(x, y)];
+    target = mix(target, color, opacity);
+  }
+}
+
+void Renderer::text(int x, int y, std::string_view value, std::uint32_t color,
+                    int scale) {
+  for (const bool shadow : {true, false}) {
+    int cursor = shadow ? x + 1 : x;
+    const int top = shadow ? y + 1 : y;
+    for (const char character : value) {
+      const Glyph glyph = glyphFor(character);
+      for (int row = 0; row < kGlyphHeight; ++row) {
+        for (int column = 0; column < kGlyphWidth; ++column) {
+          if (glyph[static_cast<std::size_t>(row)]
+                   [static_cast<std::size_t>(column)] == '1') {
+            rectangle(cursor + (column * scale), top + (row * scale), scale,
+                      scale, shadow ? kInk : color);
+          }
+        }
+      }
+      cursor += kGlyphAdvance * scale;
+    }
+  }
+}
+
+void Renderer::centered(int x, int y, std::string_view value,
+                        std::uint32_t color, int scale) {
+  text(x - (textWidth(value, scale) / 2), y, value, color, scale);
 }
 
 }

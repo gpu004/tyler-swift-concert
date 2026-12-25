@@ -350,9 +350,10 @@ const drawParticles = (game: Game, frame: Frame): void => {
 const applyRetro = (frame: Frame): void => {
   for (const [index, color] of frame.pixels.entries()) {
     const light = ((color & 0xff) + ((color >>> 8) & 0xff) + ((color >>> 16) & 0xff)) / 765;
-    const red = Math.min(255, 30 + light * 330);
-    const green = Math.max(0, light - 0.5) * 380;
-    const blue = Math.min(255, 70 + light * 230);
+    const above = index < frame.pixels.length / 2;
+    const red = above ? Math.min(255, 24 + light * 310) : light * 130;
+    const green = above ? light * light * 150 : Math.min(255, light * 380);
+    const blue = Math.min(255, 70 + light * (above ? 150 : 330));
     frame.pixels[index] = (0xff_00_00_00 | (blue << 16) | (green << 8) | red) >>> 0;
   }
 };

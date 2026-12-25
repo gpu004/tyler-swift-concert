@@ -9,8 +9,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 find_package(SDL2 REQUIRED)
 
 add_library(escape_office_core STATIC
+  src/combat.cpp
+  src/enemies.cpp
+  src/font.cpp
   src/game.cpp
+  src/levels.cpp
   src/renderer.cpp
+  src/sprites.cpp
+  src/synth.cpp
+  src/world.cpp
 )
 target_include_directories(escape_office_core PUBLIC include)
 
