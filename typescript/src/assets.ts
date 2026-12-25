@@ -14,7 +14,12 @@ export type WallTexture = Exclude<Tile, "floor" | "exit"> | "elevator" | "street
 
 export type EnemyPose = "walk0" | "walk1" | "attack" | "dead";
 
-export type SpriteName = `${EnemyKind}-${EnemyPose}` | PickupKind | "memo";
+export type SpriteName =
+  | `${EnemyKind}-${EnemyPose}`
+  | PickupKind
+  | "memo"
+  | "printer"
+  | "printer-dead";
 
 export interface Pictures {
   readonly walls: ReadonlyMap<WallTexture, Picture>;
@@ -164,6 +169,15 @@ const paintWhiteboard: Painter = (context, random) => {
   context.fillRect(10, 52, 6, 2);
   context.fillStyle = "#1f4fbf";
   context.fillRect(18, 52, 6, 2);
+};
+
+const paintSecret: Painter = (context, random) => {
+  paintWhiteboard(context, random);
+  context.fillStyle = "#f4f6f8";
+  context.fillRect(36, 38, 24, 11);
+  context.fillStyle = "#ff4fa3";
+  context.font = "bold 10px monospace";
+  context.fillText("13", 44, 48);
 };
 
 const paintDoor: Painter = (context, random) => {
@@ -488,6 +502,76 @@ const PICKUP_PAINTERS: Readonly<Record<PickupKind, Painter>> = {
     context.closePath();
     context.stroke();
   },
+  confetti: (context) => {
+    context.fillStyle = "rgba(0,0,0,0.3)";
+    context.fillRect(16, 60, 32, 3);
+    context.fillStyle = "#7b1fa2";
+    context.beginPath();
+    context.moveTo(18, 28);
+    context.lineTo(46, 28);
+    context.lineTo(34, 61);
+    context.lineTo(30, 61);
+    context.fill();
+    context.fillStyle = "#ffd54f";
+    context.fillRect(20, 34, 24, 4);
+    context.fillRect(25, 46, 14, 3);
+
+    for (const [index, color] of ["#ff4fa3", "#7cf2ff", "#ffd54f", "#7cf29c", "#fff"].entries()) {
+      context.fillStyle = color;
+      context.fillRect(14 + index * 8, 8 + ((index * 7) % 13), 5, 5);
+      context.fillRect(18 + index * 7, 20 - ((index * 5) % 11), 3, 4);
+    }
+  },
+  vinyl: (context) => {
+    context.fillStyle = "rgba(0,0,0,0.3)";
+    context.fillRect(12, 60, 40, 3);
+
+    for (const [radius, color] of [
+      [26, "#8d6400"],
+      [24, "#ffc933"],
+      [18, "#e0a100"],
+      [16, "#ffd95e"],
+      [9, "#ff4fa3"],
+      [2, "#2a1030"],
+    ] as const) {
+      context.fillStyle = color;
+      context.beginPath();
+      context.arc(32, 34, radius, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    context.fillStyle = "#fff";
+    context.fillRect(18, 18, 6, 3);
+  },
+  cat: (context) => {
+    context.fillStyle = "rgba(0,0,0,0.3)";
+    context.fillRect(10, 60, 44, 3);
+    context.fillStyle = "#26222e";
+    context.fillRect(20, 34, 24, 27);
+    context.fillRect(44, 54, 12, 5);
+    context.fillRect(53, 42, 4, 16);
+    context.fillRect(18, 16, 28, 20);
+    context.beginPath();
+    context.moveTo(18, 18);
+    context.lineTo(20, 6);
+    context.lineTo(29, 17);
+    context.moveTo(46, 18);
+    context.lineTo(44, 6);
+    context.lineTo(35, 17);
+    context.fill();
+    context.fillStyle = "#b9f27c";
+    context.fillRect(22, 22, 6, 6);
+    context.fillRect(36, 22, 6, 6);
+    context.fillStyle = "#111";
+    context.fillRect(24, 22, 2, 6);
+    context.fillRect(38, 22, 2, 6);
+    context.fillStyle = "#ff9ac2";
+    context.fillRect(30, 29, 4, 2);
+    context.fillStyle = "#ff4fa3";
+    context.fillRect(20, 36, 24, 3);
+    context.fillStyle = "#ffd54f";
+    context.fillRect(30, 38, 4, 5);
+  },
   bracelet: (context) => {
     const colors = ["#e91e63", "#ffeb3b", "#03a9f4", "#8bc34a", "#ff9800", "#9c27b0", "#ffffff"];
     context.fillStyle = "rgba(0,0,0,0.3)";
@@ -505,6 +589,46 @@ const PICKUP_PAINTERS: Readonly<Record<PickupKind, Painter>> = {
     context.font = "bold 8px monospace";
     context.fillText("1989", 23, 47);
   },
+};
+
+const paintPrinter: Painter = (context) => {
+  context.fillStyle = "rgba(0,0,0,0.35)";
+  context.fillRect(8, 60, 48, 3);
+  context.fillStyle = "#cfd4da";
+  context.fillRect(10, 24, 44, 37);
+  context.fillStyle = "#9aa1aa";
+  context.fillRect(10, 40, 44, 3);
+  context.fillRect(50, 24, 4, 37);
+  context.fillStyle = "#3b4048";
+  context.fillRect(14, 17, 36, 8);
+  context.fillRect(16, 46, 30, 6);
+  context.fillStyle = "#ffffff";
+  context.fillRect(20, 6, 24, 12);
+  context.fillRect(20, 50, 22, 8);
+  context.fillStyle = "#ff3b30";
+  context.fillRect(14, 29, 6, 6);
+  context.fillStyle = "#ffd54f";
+  context.beginPath();
+  context.moveTo(38, 27);
+  context.lineTo(45, 38);
+  context.lineTo(31, 38);
+  context.fill();
+  context.fillStyle = "#222";
+  context.fillRect(37, 30, 2, 5);
+};
+
+const paintBrokenPrinter: Painter = (context) => {
+  context.fillStyle = "rgba(0,0,0,0.5)";
+  context.fillRect(4, 57, 56, 6);
+  context.fillStyle = "#3b4048";
+  context.fillRect(12, 48, 38, 12);
+  context.fillStyle = "#22262b";
+  context.fillRect(18, 43, 14, 8);
+  context.fillStyle = "#ffffff";
+  context.fillRect(6, 55, 10, 5);
+  context.fillRect(46, 53, 12, 6);
+  context.fillStyle = "#ff8f00";
+  context.fillRect(26, 46, 4, 5);
 };
 
 const paintMemo: Painter = (context) => {
@@ -526,7 +650,16 @@ const paintMemo: Painter = (context) => {
 
 const ENEMY_KINDS: ReadonlyArray<EnemyKind> = ["intern", "manager", "hr", "ceo"];
 const POSES: ReadonlyArray<EnemyPose> = ["walk0", "walk1", "attack", "dead"];
-const PICKUP_KINDS: ReadonlyArray<PickupKind> = ["coffee", "staples", "keycard", "bracelet"];
+
+const PICKUP_KINDS: ReadonlyArray<PickupKind> = [
+  "coffee",
+  "staples",
+  "confetti",
+  "keycard",
+  "bracelet",
+  "vinyl",
+  "cat",
+];
 
 export const assetsLayer = Layer.effect(
   Assets,
@@ -536,6 +669,7 @@ export const assetsLayer = Layer.effect(
       ["cubicle", yield* paint(64, 64, 2, paintCubicle)],
       ["glass", yield* paint(64, 64, 3, paintGlass)],
       ["whiteboard", yield* paint(64, 64, 4, paintWhiteboard)],
+      ["secret", yield* paint(64, 64, 4, paintSecret)],
       ["door", yield* paint(64, 64, 5, paintDoor)],
       ["elevator", yield* paint(64, 64, 6, paintElevator)],
       ["street", yield* paint(64, 64, 7, paintStreet)],
@@ -554,6 +688,8 @@ export const assetsLayer = Layer.effect(
     }
 
     sprites.set("memo", yield* paint(64, 64, 30, paintMemo));
+    sprites.set("printer", yield* paint(64, 64, 31, paintPrinter));
+    sprites.set("printer-dead", yield* paint(64, 64, 32, paintBrokenPrinter));
 
     return Assets.of({
       walls,

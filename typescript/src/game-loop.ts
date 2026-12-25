@@ -27,6 +27,7 @@ export const runGameLoop = Effect.fn("GameLoop.run")(function* () {
     }
 
     game.sounds.length = 0;
+    yield* audio.score(game);
     yield* display.present(game, { now, locked: yield* controls.isLocked() });
   });
 

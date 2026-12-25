@@ -2,7 +2,7 @@
 
 A DOOM-style FPS where you escape a corporate office to make it on time to a Taylor Swift concert.
 
-It's 6:30 PM, you're stuck on floor 42, and the show starts at 8:00 PM. Fight through interns, managers, HR reps and the CEO across three floors, grab the keycard on each, and reach the exit before the clock runs out. Arrive with 20+ minutes to spare for front row seats.
+It's 6:30 PM, you're stuck on floor 42, and the show starts at 8:00 PM. Fight through interns, managers, HR reps and the CEO across five floors, grab the keycard on each, and reach the exit before the clock runs out. Every knockout winds the clock back, so the fastest way out is loud. Arrive with 40+ minutes to spare to go backstage.
 
 The same game is implemented twice, from the shared spec in [DESIGN.md](DESIGN.md):
 
@@ -23,7 +23,7 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open the printed URL, click the canvas to capture the mouse, press Enter. `?level=2` or `?level=3` starts on a later floor.
+Open the printed URL, click the canvas to capture the mouse, press Enter. `?level=2` to `?level=5` starts on a later floor.
 
 `bun run verify` runs oxlint (with [@cloudflare/oxlint-config](https://github.com/cloudflare/oxlint-config)), oxfmt, tsc, vitest and the Vite build. The property tests use [Hegel](https://hegel.dev).
 
@@ -48,8 +48,11 @@ cmake --build build
 | W/S or Up/Down | Move |
 | A/D | Strafe |
 | Left/Right or mouse | Turn |
-| Shift | Run |
-| Space or left click | Fire stapler (keyboard melee when out of staples) |
-| E | Open doors, use exit |
+| Shift | Chair dash: dodges, rams, and sends memos back |
+| Space or left click | Fire stapler, hold for automatic (keyboard melee when out of staples) |
+| F or right click | Confetti cannon |
+| E or Q | Encore, when the meter is full |
 | Enter | Start / resume |
 | Esc or P | Pause |
+
+Doors open by themselves. Every floor hides a secret room, and there are other easter eggs; [DESIGN.md](DESIGN.md) spoils all of them.

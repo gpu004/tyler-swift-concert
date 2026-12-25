@@ -3,9 +3,9 @@ import { Assets } from "./assets";
 import { GameCanvas, offscreenCanvas } from "./canvas";
 import { SCREEN_WIDTH, STATUS_BAR_TOP, VIEW_HEIGHT, VIEW_WIDTH } from "./config";
 import { formatClock } from "./game";
-import type { Game } from "./game";
 import { drawPlayHud, drawScreen } from "./hud";
 import { createFrame, renderView } from "./render";
+import type { Game } from "./state";
 
 export interface View {
   readonly now: number;

@@ -1,8 +1,9 @@
 import type { Pictures, Picture, SpriteName, WallTexture } from "./assets";
 import { FIELD_OF_VIEW, VIEW_HEIGHT, VIEW_WIDTH } from "./config";
-import { doorAt, tileAt } from "./game";
-import type { Enemy, Game } from "./game";
 import type { Tile } from "./levels";
+import { isWindingUp } from "./state";
+import type { Enemy, Game } from "./state";
+import { doorAt, tileAt } from "./world";
 
 const PROJECTION = VIEW_WIDTH / 2 / Math.tan(FIELD_OF_VIEW / 2);
 const HORIZON = VIEW_HEIGHT / 2;
@@ -35,7 +36,16 @@ const tint = (color: number, amount: number): number => {
   return (0xff_00_00_00 | (blue << 16) | (green << 8) | red) >>> 0;
 };
 
-const fog = (distance: number): number => Math.max(0.22, 1 - distance / FOG_DISTANCE);
+const fogDistance = (game: Game): number => {
+  if (!game.level.dark || game.encoreTimer > 0) {
+    return FOG_DISTANCE;
+  }
+
+  return game.player.attackTimer > 0 ? FOG_DISTANCE * 0.6 : FOG_DISTANCE / 3;
+};
+
+const fog = (distance: number, reach: number): number =>
+  Math.max(reach < FOG_DISTANCE ? 0.07 : 0.22, 1 - distance / reach);
 
 const sample = (picture: Picture, u: number, v: number): number => {
   const x = Math.min(picture.width - 1, Math.max(0, Math.floor(u * picture.width)));
@@ -43,6 +53,9 @@ const sample = (picture: Picture, u: number, v: number): number => {
 
   return picture.pixels[y * picture.width + x] ?? 0;
 };
+
+const cameraAngle = (game: Game): number =>
+  game.player.angle + Math.sin(game.time * 70) * game.shake * 0.05;
 
 const wallTextureFor = (game: Game, tile: Tile): WallTexture => {
   switch (tile) {
@@ -57,8 +70,9 @@ const wallTextureFor = (game: Game, tile: Tile): WallTexture => {
 
 const drawFloorAndCeiling = (game: Game, assets: Pictures, frame: Frame): void => {
   const { player } = game;
-  const dirX = Math.cos(player.angle);
-  const dirY = Math.sin(player.angle);
+  const reach = fogDistance(game);
+  const dirX = Math.cos(cameraAngle(game));
+  const dirY = Math.sin(cameraAngle(game));
   const planeLength = Math.tan(FIELD_OF_VIEW / 2);
   const planeX = -dirY * planeLength;
   const planeY = dirX * planeLength;
@@ -69,7 +83,7 @@ const drawFloorAndCeiling = (game: Game, assets: Pictures, frame: Frame): void =
 
   for (let y = Math.floor(HORIZON) + 1; y < VIEW_HEIGHT; y += 1) {
     const rowDistance = (0.5 * PROJECTION) / (y - HORIZON);
-    const light = fog(rowDistance);
+    const light = fog(rowDistance, reach);
     const stepX = (rowDistance * (rightX - leftX)) / VIEW_WIDTH;
     const stepY = (rowDistance * (rightY - leftY)) / VIEW_WIDTH;
     let worldX = player.x + rowDistance * leftX;
@@ -89,8 +103,9 @@ const drawFloorAndCeiling = (game: Game, assets: Pictures, frame: Frame): void =
 
 const drawWalls = (game: Game, assets: Pictures, frame: Frame): void => {
   const { player } = game;
-  const dirX = Math.cos(player.angle);
-  const dirY = Math.sin(player.angle);
+  const reach = fogDistance(game);
+  const dirX = Math.cos(cameraAngle(game));
+  const dirY = Math.sin(cameraAngle(game));
   const planeLength = Math.tan(FIELD_OF_VIEW / 2);
   const planeX = -dirY * planeLength;
   const planeY = dirX * planeLength;
@@ -134,7 +149,7 @@ const drawWalls = (game: Game, assets: Pictures, frame: Frame): void => {
       const hit = vertical ? player.x + distance * rayX : player.y + distance * rayY;
       u = hit - Math.floor(hit);
 
-      if (tile === "door") {
+      if (tile === "door" || tile === "secret") {
         const openness = doorAt(game, mapX + 0.5, mapY + 0.5)?.openness ?? 0;
 
         if (u < openness) {
@@ -160,7 +175,7 @@ const drawWalls = (game: Game, assets: Pictures, frame: Frame): void => {
 
     const height = PROJECTION / distance;
     const top = HORIZON - height / 2;
-    const light = fog(distance) * (vertical ? 0.8 : 1);
+    const light = fog(distance, reach) * (vertical ? 0.8 : 1);
     const start = Math.max(0, Math.ceil(top));
     const end = Math.min(VIEW_HEIGHT, Math.ceil(top + height));
 
@@ -184,7 +199,7 @@ const enemySprite = (enemy: Enemy): SpriteName => {
     return `${enemy.kind}-dead`;
   }
 
-  if (enemy.attackTimer > 0) {
+  if (enemy.attackTimer > 0 || isWindingUp(enemy)) {
     return `${enemy.kind}-attack`;
   }
 
@@ -201,21 +216,32 @@ const collectBillboards = (game: Game): Array<Billboard> => {
       sprite: enemySprite(enemy),
       size: enemy.kind === "ceo" ? 1.2 : 1,
       lift: 0,
-      hurt: enemy.hurtTimer > 0 ? 0.55 : 0,
+      hurt: enemy.hurtTimer > 0 ? 0.55 : isWindingUp(enemy) ? 0.25 : 0,
     });
   }
 
   for (const pickup of game.pickups) {
-    if (!pickup.taken) {
+    if (!pickup.taken || pickup.kind === "cat") {
       billboards.push({
         x: pickup.x,
         y: pickup.y,
         sprite: pickup.kind,
-        size: 0.4,
-        lift: 0,
+        size: pickup.kind === "vinyl" || pickup.kind === "keycard" ? 0.5 : 0.4,
+        lift: pickup.kind === "cat" ? 0 : 0.06 + Math.sin(game.time * 4 + pickup.x) * 0.04,
         hurt: 0,
       });
     }
+  }
+
+  for (const printer of game.printers) {
+    billboards.push({
+      x: printer.x,
+      y: printer.y,
+      sprite: printer.exploded ? "printer-dead" : "printer",
+      size: 0.65,
+      lift: 0,
+      hurt: 0,
+    });
   }
 
   for (const memo of game.memos) {
@@ -227,8 +253,9 @@ const collectBillboards = (game: Game): Array<Billboard> => {
 
 const drawBillboards = (game: Game, assets: Pictures, frame: Frame): void => {
   const { player } = game;
-  const dirX = Math.cos(player.angle);
-  const dirY = Math.sin(player.angle);
+  const reach = fogDistance(game);
+  const dirX = Math.cos(cameraAngle(game));
+  const dirY = Math.sin(cameraAngle(game));
   const planeLength = Math.tan(FIELD_OF_VIEW / 2);
   const planeX = -dirY * planeLength;
   const planeY = dirX * planeLength;
@@ -258,7 +285,7 @@ const drawBillboards = (game: Game, assets: Pictures, frame: Frame): void => {
     const floor = HORIZON + scale * 0.5 - scale * billboard.lift;
     const top = floor - size;
     const left = screenX - size / 2;
-    const light = fog(depth);
+    const light = fog(depth, reach);
     const startX = Math.max(0, Math.ceil(left));
     const endX = Math.min(VIEW_WIDTH, Math.ceil(left + size));
     const startY = Math.max(0, Math.ceil(top));
@@ -285,8 +312,83 @@ const drawBillboards = (game: Game, assets: Pictures, frame: Frame): void => {
   }
 };
 
+const PARTICLE_COLORS = [
+  0xff_a3_4f_ff, 0xff_4f_d5_ff, 0xff_ff_f2_7c, 0xff_9c_f2_7c, 0xff_ff_ff_ff, 0xff_d8_e4_ea,
+];
+
+const drawParticles = (game: Game, frame: Frame): void => {
+  const { player } = game;
+  const dirX = Math.cos(cameraAngle(game));
+  const dirY = Math.sin(cameraAngle(game));
+
+  for (const particle of game.particles) {
+    const offsetX = particle.x - player.x;
+    const offsetY = particle.y - player.y;
+    const depth = offsetX * dirX + offsetY * dirY;
+
+    if (depth < 0.2) {
+      continue;
+    }
+
+    const scale = PROJECTION / depth;
+    const x = Math.floor(VIEW_WIDTH / 2 + (offsetY * dirX - offsetX * dirY) * scale);
+    const y = Math.floor(HORIZON + (0.5 - particle.z) * scale);
+    const size = Math.max(1, Math.min(6, Math.round(scale * 0.03)));
+
+    for (let column = Math.max(0, x); column < Math.min(VIEW_WIDTH, x + size); column += 1) {
+      if (depth >= (frame.depth[column] ?? 0)) {
+        continue;
+      }
+
+      for (let row = Math.max(0, y); row < Math.min(VIEW_HEIGHT, y + size); row += 1) {
+        frame.pixels[row * VIEW_WIDTH + column] = PARTICLE_COLORS[particle.color] ?? 0;
+      }
+    }
+  }
+};
+
+const applyRetro = (frame: Frame): void => {
+  for (const [index, color] of frame.pixels.entries()) {
+    const light = ((color & 0xff) + ((color >>> 8) & 0xff) + ((color >>> 16) & 0xff)) / 765;
+    const red = Math.min(255, 30 + light * 330);
+    const green = Math.max(0, light - 0.5) * 380;
+    const blue = Math.min(255, 70 + light * 230);
+    frame.pixels[index] = (0xff_00_00_00 | (blue << 16) | (green << 8) | red) >>> 0;
+  }
+};
+
+const applyDisco = (game: Game, frame: Frame): void => {
+  for (let x = 0; x < VIEW_WIDTH; x += 1) {
+    const phase = x * 0.02 + game.time * 5;
+    const red = 0.85 + Math.sin(phase) * 0.35;
+    const green = 0.85 + Math.sin(phase + 2.1) * 0.35;
+    const blue = 0.85 + Math.sin(phase + 4.2) * 0.35;
+
+    for (let y = 0; y < VIEW_HEIGHT; y += 1) {
+      const color = frame.pixels[y * VIEW_WIDTH + x] ?? 0;
+      const newRed = Math.min(255, (color & 0xff) * red);
+      const newGreen = Math.min(255, ((color >>> 8) & 0xff) * green);
+      const newBlue = Math.min(255, ((color >>> 16) & 0xff) * blue);
+      frame.pixels[y * VIEW_WIDTH + x] =
+        (0xff_00_00_00 | (newBlue << 16) | (newGreen << 8) | newRed) >>> 0;
+    }
+  }
+};
+
 export const renderView = (game: Game, assets: Pictures, frame: Frame): void => {
   drawFloorAndCeiling(game, assets, frame);
   drawWalls(game, assets, frame);
   drawBillboards(game, assets, frame);
+  drawParticles(game, frame);
+
+  if (game.retro) {
+    applyRetro(frame);
+  }
+
+  if (game.party || game.encoreTimer > 0) {
+    applyDisco(game, frame);
+  }
+
+  const drop = Math.round(Math.abs(Math.sin(game.time * 55)) * game.shake * 10);
+  frame.pixels.copyWithin(drop * VIEW_WIDTH, 0);
 };

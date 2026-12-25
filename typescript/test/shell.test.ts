@@ -4,11 +4,11 @@ import { GameAudio } from "../src/audio";
 import { CLOCK_START_MINUTES } from "../src/config";
 import { Display } from "../src/display";
 import { Frames } from "../src/frames";
-import { emptyInput } from "../src/game";
-import type { Input, Screen, SoundCue } from "../src/game";
 import { runGameLoop } from "../src/game-loop";
 import { Controls } from "../src/input";
 import { LaunchOptions, parseLaunchOptions } from "../src/launch-options";
+import { emptyInput } from "../src/state";
+import type { Input, Screen, SoundCue } from "../src/state";
 
 interface Shown {
   readonly screen: Screen;
@@ -37,6 +37,7 @@ const startLoop = Effect.fn("Test.startLoop")(function* (search: string) {
         Effect.sync(() => {
           played.push(cue);
         }),
+      score: () => Effect.void,
     }),
     Layer.succeed(Display, {
       present: (game, view) =>
@@ -68,7 +69,7 @@ describe("launch options", () => {
       startLevel: 1,
       startMinutes: 19 * 60 + 45,
     });
-    expect(parseLaunchOptions("?level=99").startLevel).toBe(2);
+    expect(parseLaunchOptions("?level=99").startLevel).toBe(4);
     expect(parseLaunchOptions("?level=x&clock=soon")).toEqual({
       startLevel: 0,
       startMinutes: CLOCK_START_MINUTES,
@@ -90,7 +91,7 @@ describe("game loop", () => {
       const { frame } = yield* startLoop("");
       const before = yield* frame(16, { start: true });
       const after = yield* frame(10_016, {});
-      expect(after.minutes - before.minutes).toBeCloseTo(0.0125);
+      expect(after.minutes - before.minutes).toBeCloseTo(0.05);
     }),
   );
 

@@ -17,7 +17,7 @@ for _ in {1..40}; do
 done
 
 runs=()
-for query in "clock=20:30" "clock=19:59&level=3"; do
+for query in "clock=20:30" "clock=19:55&level=5"; do
   ./node_modules/.bin/bombadil browser test --headless --exit-on-violation \
     --time-limit "${seconds}s" --output-path "$traces/${#runs[@]}" \
     "http://localhost:$port/?$query" test/bombadil.ts &

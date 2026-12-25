@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import cppGame from "../../cpp/src/game.cpp?raw";
+import cppLevels from "../../cpp/src/levels.cpp?raw";
 import design from "../../DESIGN.md?raw";
 import packageJson from "../package.json?raw";
 import { LEVEL_SOURCES } from "../src/levels";
@@ -12,7 +12,7 @@ const designLevels = [...design.matchAll(/^### Level \d+: (.+)\n+```text\n([^`]+
 
 describe("level parity", () => {
   it("finds the maps in DESIGN.md", () => {
-    expect(designLevels, "DESIGN.md needs '### Level N: name' and a text block").toHaveLength(3);
+    expect(designLevels, "DESIGN.md needs '### Level N: name' and a text block").toHaveLength(5);
   });
 
   it("matches DESIGN.md in typescript/src/levels.ts", () => {
@@ -22,13 +22,17 @@ describe("level parity", () => {
     ).toEqual(designLevels);
   });
 
-  it("matches DESIGN.md in cpp/src/game.cpp", () => {
-    const [, definitions = ""] = /kLevels\{([\s\S]+?)\};/.exec(cppGame) ?? [];
-    const strings = [...definitions.matchAll(/"([^"]*)"/g)].map(([, text]) => text);
+  it("matches DESIGN.md in cpp/src/levels.cpp", () => {
+    const [, definitions = ""] = /kLevels\{([\s\S]+?)\};/.exec(cppLevels) ?? [];
+    const exitNames = new Set(LEVEL_SOURCES.map(({ exitName }) => exitName));
+
+    const strings = [...definitions.matchAll(/"([^"]*)"/g)].flatMap(([, text = ""]) =>
+      exitNames.has(text) ? [] : [text],
+    );
 
     expect(
       strings,
-      "Copy the level names and maps from DESIGN.md into kLevels in cpp/src/game.cpp",
+      "Copy the level names and maps from DESIGN.md into kLevels in cpp/src/levels.cpp",
     ).toEqual(designLevels.flatMap(({ name, rows }) => [name].concat(rows)));
   });
 });

@@ -14,8 +14,9 @@ cmake --build build
 ./build/escape_office
 ```
 
-WASD or arrows move, A/D strafe, left/right turn, Shift runs, Space or left
-click fires, E uses doors and exits, Enter starts or restarts, and Esc pauses.
+WASD moves, the mouse or left/right turns, left click or Space fires, right
+click or F fires the confetti cannon, Shift dashes, E or Q starts Encore,
+Enter starts or resumes, and Esc or P pauses.
 
 Run `scripts/check.sh` for formatting, build, clang-tidy, tests, and headless
 screenshots.
