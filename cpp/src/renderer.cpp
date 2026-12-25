@@ -797,11 +797,14 @@ void Renderer::rectangle(int x, int y, int width, int height,
 
 void Renderer::polygon(std::initializer_list<Vec2> points, std::uint32_t color,
                        float opacity) {
-  const auto [left, right] = std::ranges::minmax(points, {}, &Vec2::x);
-  const auto [top, bottom] = std::ranges::minmax(points, {}, &Vec2::y);
-  for (int y = static_cast<int>(top.y); y <= static_cast<int>(bottom.y); ++y) {
-    for (int x = static_cast<int>(left.x); x <= static_cast<int>(right.x);
-         ++x) {
+  Vec2 low = *points.begin();
+  Vec2 high = low;
+  for (const Vec2 point : points) {
+    low = {std::min(low.x, point.x), std::min(low.y, point.y)};
+    high = {std::max(high.x, point.x), std::max(high.y, point.y)};
+  }
+  for (int y = static_cast<int>(low.y); y <= static_cast<int>(high.y); ++y) {
+    for (int x = static_cast<int>(low.x); x <= static_cast<int>(high.x); ++x) {
       if (insidePolygon(points, {static_cast<float>(x) + 0.5F,
                                  static_cast<float>(y) + 0.5F})) {
         blend(x, y, color, opacity);
