@@ -204,7 +204,11 @@ void Game::update(float deltaSeconds, const Input& input) {
   player.weaponCooldown = std::max(0.0F, player.weaponCooldown - deltaSeconds);
   updatePlayer(deltaSeconds, input);
   if (input.use) {
+    const std::size_t floor = currentLevel;
     use();
+    if (state != ScreenState::Playing || currentLevel != floor) {
+      return;
+    }
   }
   if (input.fire) {
     fire();

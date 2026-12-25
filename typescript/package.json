@@ -13,14 +13,17 @@
     "format:check": "oxfmt --check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "scripts/browser-test.sh",
     "verify": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run build"
   },
   "dependencies": {
     "effect": "^4.2.1"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "^0.9.0",
     "@cloudflare/oxlint-config": "^0.3.0",
     "@effect/vitest": "^4.2.1",
+    "@hegeldev/hegel": "^0.6.7",
     "@oxlint/plugins": "^1.88.0",
     "oxfmt": "^0.73.0",
     "oxlint": "^1.98.0",

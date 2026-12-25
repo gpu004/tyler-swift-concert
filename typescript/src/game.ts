@@ -560,7 +560,7 @@ const completeLevel = (game: Game): void => {
   game.sounds.push("win");
 };
 
-const interactAhead = (game: Game): void => {
+const interactAhead = (game: Game): boolean => {
   const { player } = game;
   const dirX = Math.cos(player.angle);
   const dirY = Math.sin(player.angle);
@@ -577,11 +577,11 @@ const interactAhead = (game: Game): void => {
         door.opening = true;
         game.sounds.push("door");
 
-        return;
+        return false;
       }
 
       if (door !== undefined && door.openness < 1) {
-        return;
+        return false;
       }
 
       continue;
@@ -591,19 +591,21 @@ const interactAhead = (game: Game): void => {
       if (player.hasKeycard) {
         completeLevel(game);
 
-        return;
+        return true;
       }
 
       showMessage(game, "Need the keycard");
       game.sounds.push("denied");
 
-      return;
+      return false;
     }
 
     if (tile !== "floor") {
-      return;
+      return false;
     }
   }
+
+  return false;
 };
 
 const collectPickups = (game: Game): void => {
@@ -822,7 +824,7 @@ const updateDoors = (game: Game, dt: number): void => {
   }
 };
 
-const updatePlayer = (game: Game, input: Input, dt: number): void => {
+const updatePlayer = (game: Game, input: Input, dt: number): boolean => {
   const { player } = game;
   player.angle += input.turn * PLAYER_TURN_SPEED * dt + input.mouseTurn;
   player.cooldown = Math.max(0, player.cooldown - dt);
@@ -845,8 +847,8 @@ const updatePlayer = (game: Game, input: Input, dt: number): void => {
     player.walkPhase += dt * speed * 2.2;
   }
 
-  if (input.use) {
-    interactAhead(game);
+  if (input.use && interactAhead(game)) {
+    return true;
   }
 
   if (input.fire && player.cooldown <= 0) {
@@ -856,6 +858,8 @@ const updatePlayer = (game: Game, input: Input, dt: number): void => {
       swingKeyboard(game);
     }
   }
+
+  return false;
 };
 
 export const update = (game: Game, input: Input, dt: number): void => {
@@ -887,9 +891,8 @@ export const update = (game: Game, input: Input, dt: number): void => {
   game.messageTimer = Math.max(0, game.messageTimer - dt);
   game.minutes += dt * GAME_MINUTES_PER_SECOND;
   updateDoors(game, dt);
-  updatePlayer(game, input, dt);
 
-  if (game.screen !== "playing") {
+  if (updatePlayer(game, input, dt)) {
     return;
   }
 

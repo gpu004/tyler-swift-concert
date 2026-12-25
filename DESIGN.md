@@ -38,7 +38,7 @@ Maps are 24x24, row 0 at the top, x is the column, y is the row. The player and 
 | `G` | Glass wall (light cyan, blocks movement and shots) |
 | `W` | Whiteboard wall (white with marker scribbles) |
 | `D` | Door (wood). Opens when the player presses E within 1.5 tiles, slides open over 0.5 s, stays open. Enemies can't open doors. |
-| `E` | Exit: elevator on levels 1 and 2, revolving door to the street on level 3. Needs the level's keycard. Pressing E within 1.5 tiles with the keycard ends the level. Without it the HUD shows "Need the keycard". |
+| `E` | Exit: elevator on levels 1 and 2, revolving door to the street on level 3. Needs the level's keycard. Pressing E within 1.5 tiles with the keycard ends the level, and nothing else happens in that frame: no shots, pickups or enemy moves. Without it the HUD shows "Need the keycard". |
 | `.` | Floor |
 | `P` | Player start |
 | `i` `m` `h` `b` | Enemies (below) |

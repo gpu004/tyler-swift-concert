@@ -167,6 +167,35 @@ void testExitAndCombat() {
   expect(game.player.staples == 0, "keyboard melee consumes no staples");
 }
 
+void testExitEndsTheFrame() {
+  for (std::size_t level = 0; level < escape_office::kLevelCount; ++level) {
+    Game game;
+    game.start();
+    game.startLevel(level);
+    game.player.position = findTile(game, 'E');
+    game.player.hasKeycard = true;
+    game.player.health = 1;
+    const int staples = game.player.staples;
+    Enemy attacker;
+    attacker.type = EnemyType::Intern;
+    attacker.position = game.player.position;
+    attacker.health = 20;
+    attacker.maxHealth = 20;
+    attacker.alive = true;
+    game.enemies.clear();
+    game.enemies.push_back(attacker);
+    Input input;
+    input.use = true;
+    input.fire = true;
+    game.update(0.05F, input);
+    const bool last = level + 1U == escape_office::kLevelCount;
+    expect(game.state == (last ? ScreenState::Win : ScreenState::Playing),
+           "leaving a floor cannot be undone in the same frame");
+    expect(game.player.staples == staples,
+           "the frame that leaves a floor fires no shot");
+  }
+}
+
 void testRaycastDistance() {
   Game game;
   for (auto& row : game.map) {
@@ -185,6 +214,7 @@ int main() {
   testClockAndRating();
   testCollisionAndDoors();
   testExitAndCombat();
+  testExitEndsTheFrame();
   testRaycastDistance();
   if (failures != 0) {
     std::cerr << failures << " test(s) failed\n";

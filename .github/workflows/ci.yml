@@ -20,6 +20,7 @@ jobs:
           bun-version-file: typescript/package.json
       - run: bun install --frozen-lockfile
       - run: bun run verify
+      - run: bun run test:browser
 
   cpp:
     runs-on: ubuntu-latest
