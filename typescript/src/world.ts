@@ -4,8 +4,24 @@ import type { Door, Game } from "./state";
 
 export const tileKey = (x: number, y: number): number => Math.floor(y) * LEVEL_SIZE + Math.floor(x);
 
+const tileOrSmashed = (game: Game, x: number, y: number, tile: Tile): Tile =>
+  tile === "glass" && game.smashed.has(tileKey(x, y)) ? "floor" : tile;
+
+const isOuter = (x: number, y: number): boolean =>
+  x < 1 || y < 1 || x >= LEVEL_SIZE - 1 || y >= LEVEL_SIZE - 1;
+
+export const smashGlass = (game: Game, x: number, y: number): boolean => {
+  if (tileAt(game, x, y) !== "glass" || isOuter(x, y)) {
+    return false;
+  }
+
+  game.smashed.add(tileKey(x, y));
+
+  return true;
+};
+
 export const tileAt = (game: Game, x: number, y: number): Tile =>
-  game.level.tiles[Math.floor(y)]?.[Math.floor(x)] ?? "concrete";
+  tileOrSmashed(game, x, y, game.level.tiles[Math.floor(y)]?.[Math.floor(x)] ?? "concrete");
 
 export const doorAt = (game: Game, x: number, y: number): Door | undefined =>
   game.doors.get(tileKey(x, y));

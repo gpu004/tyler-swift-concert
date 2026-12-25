@@ -1,335 +1,162 @@
+import { cameraFor, spotFor } from "./camera";
+import type { Camera } from "./camera";
+import { dottedRule, fill, paperCard, tag, TONE_INKS, wrapText } from "./cards";
+import type { Context } from "./cards";
 import {
+  BANNER_SECONDS,
+  CEO_PHASE_HEALTH,
   CLOCK_WARNING_MINUTES,
   COMBO_SECONDS,
   DASH_COOLDOWN,
   ENCORE_FULL,
+  LABEL_SECONDS,
   LEVEL_SIZE,
+  PHONE_SECONDS,
   PLAYER_MAX_HEALTH,
-  SCREEN_HEIGHT,
-  SCREEN_WIDTH,
-  STATUS_BAR_TOP,
+  VIEW_HEIGHT,
+  VIEW_WIDTH,
 } from "./config";
-import { formatClock, minutesLeft, objectiveOf, ratingFor } from "./game";
-import { LEVELS } from "./levels";
+import { drawPoster, drawText, posterWidth, textWidth } from "./font";
+import { formatClock, minutesLeft, objectiveOf } from "./game";
 import type { Tile } from "./levels";
-import { encoreFraction, ENEMY_STATS } from "./state";
-import type { Game } from "./state";
-import { buildFlowField, flowDirection } from "./world";
+import {
+  AQUA,
+  CREAM,
+  DUSK,
+  GOLD,
+  GREEN,
+  INK,
+  MIST,
+  NAVY,
+  PAPER,
+  PEACH,
+  PINK,
+  RED,
+  SAND,
+  TEAL,
+  UMBER,
+} from "./palette";
+import { encoreFraction, ENEMY_STATS, inLaunchRange, isWindingUp } from "./state";
+import type { Banner, Enemy, Game } from "./state";
+import { buildFlowField, flowDirection, hasLineOfSight } from "./world";
 
-type Context = CanvasRenderingContext2D;
+const MIDDLE_X = VIEW_WIDTH / 2;
+const MIDDLE_Y = VIEW_HEIGHT / 2;
+const MARGIN = 7;
 
-const PINK = "#ff4fa3";
-const GOLD = "#ffd54f";
-const RED = "#e53935";
-const PANEL = "#2a2430";
-const BAR_HEIGHT = SCREEN_HEIGHT - STATUS_BAR_TOP;
-const VIEW_CENTER_X = SCREEN_WIDTH / 2;
-const VIEW_CENTER_Y = STATUS_BAR_TOP / 2;
-
-const HEADING = "bold 22px monospace";
-const SMALL = "bold 18px monospace";
-
-const CONTROLS = [
-  ["WASD + mouse", "move and look"],
-  ["Left click / Space", "staple"],
-  ["Right click / F", "confetti cannon"],
-  ["Shift", "chair dash (rams and dodges)"],
-  ["E", "Encore, when the meter is full"],
-  ["Esc", "pause"],
-] as const;
-
-const text = (
-  context: Context,
-  value: string,
-  x: number,
-  y: number,
-  font: string,
-  color: string,
-): void => {
-  context.font = font;
-  context.fillStyle = "#000";
-  context.fillText(value, x + 2, y + 2);
-  context.fillStyle = color;
-  context.fillText(value, x, y);
-};
-
-const centered = (
-  context: Context,
-  value: string,
-  y: number,
-  font: string,
-  color: string,
-): void => {
-  context.textAlign = "center";
-  text(context, value, SCREEN_WIDTH / 2, y, font, color);
-  context.textAlign = "left";
-};
-
-const drawStapler = (context: Context, game: Game): void => {
-  const { player } = game;
-  const bobX = Math.sin(player.walkPhase) * 10;
-  const bobY = Math.abs(Math.cos(player.walkPhase)) * 8;
-  const recoil = player.attackTimer > 0 ? 12 : 0;
-  const x = VIEW_CENTER_X + 40 + bobX;
-  const y = STATUS_BAR_TOP - 110 + bobY + recoil;
-  context.save();
-  context.translate(x, y);
-  context.rotate(-0.12);
-  context.fillStyle = "#3a3a3a";
-  context.fillRect(-90, 70, 190, 40);
-  context.fillStyle = "#c62828";
-  context.beginPath();
-  context.moveTo(-95, 70);
-  context.lineTo(95, 40 + recoil * 0.8);
-  context.lineTo(105, 58 + recoil * 0.8);
-  context.lineTo(-95, 88);
-  context.fill();
-  context.fillStyle = "#8e0000";
-  context.fillRect(-95, 84, 200, 8);
-  context.fillStyle = "#cfd8dc";
-  context.fillRect(70, 58, 30, 6);
-  context.fillStyle = "#f1c27d";
-  context.beginPath();
-  context.ellipse(-20, 60 + recoil * 0.5, 55, 26, -0.2, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = "#e0ac69";
-  context.fillRect(-70, 72, 60, 50);
-  context.fillStyle = "#ff4fa3";
-  context.fillRect(-72, 96, 64, 8);
-  context.fillStyle = "#ffeb3b";
-  context.fillRect(-60, 96, 8, 8);
-  context.fillStyle = "#03a9f4";
-  context.fillRect(-40, 96, 8, 8);
-  context.restore();
-};
-
-const drawKeyboard = (context: Context, game: Game): void => {
-  const { player } = game;
-  const swing = player.attackTimer > 0 ? -60 : 0;
-  const bob = Math.abs(Math.cos(player.walkPhase)) * 8;
-  context.save();
-  context.translate(VIEW_CENTER_X + 120, STATUS_BAR_TOP - 40 + bob);
-  context.rotate(-0.5 + (swing * Math.PI) / 360);
-  context.fillStyle = "#263238";
-  context.fillRect(-160, -40, 240, 70);
-
-  for (let row = 0; row < 4; row += 1) {
-    for (let key = 0; key < 14; key += 1) {
-      context.fillStyle = (row + key) % 7 === 0 ? PINK : "#cfd8dc";
-      context.fillRect(-152 + key * 16.5, -32 + row * 15, 13, 11);
-    }
-  }
-
-  context.restore();
-};
-
-const drawCannon = (context: Context, game: Game): void => {
-  const recoil = game.player.attackTimer * 220;
-  context.save();
-  context.translate(VIEW_CENTER_X, STATUS_BAR_TOP - 20 + recoil);
-  context.fillStyle = "#7b1fa2";
-  context.beginPath();
-  context.moveTo(-28, 30);
-  context.lineTo(-54, -120);
-  context.lineTo(54, -120);
-  context.lineTo(28, 30);
-  context.fill();
-  context.fillStyle = "#4a0f66";
-  context.beginPath();
-  context.ellipse(0, -120, 54, 16, 0, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = GOLD;
-  context.fillRect(-47, -86, 94, 12);
-  context.fillRect(-39, -40, 78, 10);
-  context.fillStyle = "#f1c27d";
-  context.fillRect(-46, -20, 30, 50);
-  context.fillRect(16, -20, 30, 50);
-  context.restore();
-};
-
-const drawWeapon = (context: Context, game: Game): void => {
-  const { player } = game;
-
-  if (player.attackTimer > 0 && player.weapon === "confetti") {
-    drawCannon(context, game);
-  } else if (player.staples > 0 || game.encoreTimer > 0) {
-    drawStapler(context, game);
-  } else {
-    drawKeyboard(context, game);
-  }
-};
-
-const drawFace = (context: Context, game: Game, x: number, y: number, now: number): void => {
+const drawFace = (context: Context, game: Game, x: number, y: number): void => {
   const health = game.player.health / PLAYER_MAX_HEALTH;
-  const look = Math.round(Math.sin(now / 700) * 3);
-  context.fillStyle = "#1a141e";
-  context.fillRect(x, y, 84, BAR_HEIGHT - 12);
-  context.fillStyle = health > 0.3 ? "#f1c27d" : "#e5a46a";
-  context.fillRect(x + 16, y + 14, 52, 58);
-  context.fillStyle = "#8d5524";
-  context.fillRect(x + 12, y + 6, 60, 14);
-  context.fillRect(x + 12, y + 6, 8, 40);
-  context.fillRect(x + 64, y + 6, 8, 40);
-  context.fillStyle = "#fff";
-  context.fillRect(x + 26 + look, y + 32, 10, 8);
-  context.fillRect(x + 48 + look, y + 32, 10, 8);
-  context.fillStyle = "#222";
-  context.fillRect(x + 29 + look, y + 34, 5, 5);
-  context.fillRect(x + 51 + look, y + 34, 5, 5);
+  const look = Math.round(Math.sin(game.time * 1.4));
+  const hurt = game.damageFlash > 0;
+  fill(context, INK, x, y, 30, 30);
+  fill(context, hurt ? RED : TEAL, x + 1, y + 1, 28, 28);
+  fill(context, INK, x + 5, y + 4, 20, 22);
+  fill(context, PEACH, x + 6, y + 8, 18, 17);
+  fill(context, UMBER, x + 5, y + 4, 20, 6);
+  fill(context, UMBER, x + 5, y + 8, 3, 9);
+  fill(context, UMBER, x + 22, y + 8, 3, 9);
+  fill(context, INK, x + 10 + look, y + 13, 2, hurt ? 1 : 3);
+  fill(context, INK, x + 18 + look, y + 13, 2, hurt ? 1 : 3);
 
-  if (game.damageFlash > 0 || health <= 0.3) {
-    context.fillStyle = "#7b1f1f";
-    context.fillRect(x + 32, y + 56, 20, 8);
+  if (hurt || health <= 0.3) {
+    fill(context, INK, x + 12, y + 19, 6, 4);
   } else if (health > 0.6) {
-    context.fillStyle = "#7b1f1f";
-    context.fillRect(x + 30, y + 56, 24, 4);
-    context.fillRect(x + 28, y + 53, 4, 4);
-    context.fillRect(x + 52, y + 53, 4, 4);
+    fill(context, INK, x + 11, y + 20, 8, 2);
+    fill(context, INK, x + 10, y + 19, 1, 1);
+    fill(context, INK, x + 19, y + 19, 1, 1);
   } else {
-    context.fillStyle = "#7b1f1f";
-    context.fillRect(x + 30, y + 57, 24, 3);
+    fill(context, INK, x + 12, y + 20, 7, 1);
   }
 
   if (health <= 0.6) {
-    context.fillStyle = "#c62828";
-    context.fillRect(x + 20, y + 44, 6, 3);
-  }
-
-  if (health <= 0.3) {
-    context.fillStyle = "#4fc3f7";
-    context.fillRect(x + 62, y + 24, 4, 8);
+    fill(context, RED, x + 8, y + 17, 3, 1);
   }
 };
 
-const panel = (
-  context: Context,
-  label: string,
-  value: string,
-  x: number,
-  width: number,
-  color: string,
-): void => {
-  context.fillStyle = PANEL;
-  context.fillRect(x, STATUS_BAR_TOP + 6, width, BAR_HEIGHT - 12);
-  context.strokeStyle = "#4a3f52";
-  context.lineWidth = 2;
-  context.strokeRect(x, STATUS_BAR_TOP + 6, width, BAR_HEIGHT - 12);
-  context.textAlign = "center";
-  text(context, value, x + width / 2, STATUS_BAR_TOP + 52, "bold 34px monospace", color);
-  text(context, label, x + width / 2, STATUS_BAR_TOP + 78, "bold 13px monospace", "#bdb3c7");
-  context.textAlign = "left";
-};
+const HEALTH_CELLS = 14;
 
-const drawEncoreBar = (context: Context, game: Game, now: number): void => {
-  const width = 200;
-  const x = SCREEN_WIDTH - width - 8;
-  const y = STATUS_BAR_TOP + 66;
-  const ready = game.encoreMeter >= ENCORE_FULL || game.encoreTimer > 0;
-  context.fillStyle = "#1a141e";
-  context.fillRect(x, y, width, 24);
-  context.fillStyle = ready ? `hsl(${(now / 4) % 360} 90% 62%)` : PINK;
-  context.fillRect(x, y, width * encoreFraction(game), 24);
-  context.textAlign = "center";
-  text(
-    context,
-    game.encoreMeter >= ENCORE_FULL ? "PRESS E: ENCORE!" : "ENCORE",
-    x + width / 2,
-    y + 17,
-    "bold 14px monospace",
-    "#fff",
-  );
-  context.textAlign = "left";
-};
-
-const drawStatusBar = (context: Context, game: Game, now: number): void => {
+const drawVitals = (context: Context, game: Game): void => {
   const { player } = game;
-  const warning = minutesLeft(game) < CLOCK_WARNING_MINUTES;
-  const blink = warning && Math.floor(now / 250) % 2 === 0;
-  const gradient = context.createLinearGradient(0, STATUS_BAR_TOP, 0, SCREEN_HEIGHT);
-  gradient.addColorStop(0, "#3d3346");
-  gradient.addColorStop(1, "#1e1824");
-  context.fillStyle = gradient;
-  context.fillRect(0, STATUS_BAR_TOP, SCREEN_WIDTH, BAR_HEIGHT);
-  context.fillStyle = PINK;
-  context.fillRect(0, STATUS_BAR_TOP, SCREEN_WIDTH, 3);
-  panel(context, "HEALTH", `${Math.ceil(player.health)}%`, 8, 140, player.health > 30 ? GOLD : RED);
-  panel(context, player.staples > 0 ? "STAPLES" : "KEYBOARD", `${player.staples}`, 156, 120, GOLD);
-  panel(context, "CONFETTI", `${player.confetti}`, 284, 120, player.confetti > 0 ? PINK : RED);
-  drawFace(context, game, 412, STATUS_BAR_TOP + 6, now);
-  panel(
+  const x = MARGIN;
+  const y = VIEW_HEIGHT - 47;
+  const low = player.health <= 30;
+  const jolt = game.damageFlash > 0 ? Math.round(Math.sin(game.time * 90) * 3) : 0;
+  paperCard(context, x + jolt, y, 136, 40);
+  drawFace(context, game, x + 5 + jolt, y + 5);
+  const cells = Math.ceil((player.health / PLAYER_MAX_HEALTH) * HEALTH_CELLS);
+
+  for (let cell = 0; cell < HEALTH_CELLS; cell += 1) {
+    const filled = cell < cells;
+    const color = filled ? (low ? RED : cell < 4 ? GOLD : GREEN) : SAND;
+    fill(context, INK, x + 40 + cell * 5 + jolt, y + 5, 5, 11);
+    fill(context, color, x + 41 + cell * 5 + jolt, y + 6, 3, 9);
+  }
+
+  drawText(
     context,
-    `CLOCK  FLOOR ${game.levelIndex + 1}/${LEVELS.length}`,
-    formatClock(game.minutes),
-    504,
-    240,
-    warning ? (blink ? "#fff" : RED) : "#7cf29c",
+    `${Math.ceil(player.health)}`,
+    x + 131 + jolt,
+    y + 7,
+    low ? RED : INK,
+    "right",
   );
-  context.textAlign = "right";
-  text(
+  dottedRule(context, x + 40, y + 20, 91);
+  fill(context, RED, x + 40, y + 27, 9, 4);
+  fill(context, INK, x + 40, y + 31, 11, 2);
+  const empty = player.staples <= 0;
+  drawText(context, empty ? "KEYS" : `${player.staples}`, x + 55, y + 26, empty ? RED : INK);
+  fill(context, PINK, x + 88, y + 25, 3, 3);
+  fill(context, GOLD, x + 93, y + 24, 3, 3);
+  fill(context, TEAL, x + 89, y + 30, 8, 4);
+  drawText(context, `${player.confetti}`, x + 102, y + 26, player.confetti > 0 ? INK : RED);
+};
+
+const RAINBOW = [PINK, GOLD, AQUA, GREEN] as const;
+
+const drawScore = (context: Context, game: Game): void => {
+  const x = VIEW_WIDTH - 123;
+  const y = VIEW_HEIGHT - 47;
+  const ready = game.encoreMeter >= ENCORE_FULL || game.encoreTimer > 0;
+  const beat = Math.floor(game.time * 8);
+  paperCard(context, x, y, 116, 40);
+  drawPoster(
     context,
     game.score.toLocaleString("en-US"),
-    SCREEN_WIDTH - 10,
-    STATUS_BAR_TOP + 46,
-    "bold 34px monospace",
-    "#9ad0ff",
+    x + 110,
+    y + 4,
+    1,
+    RED,
+    "rgba(0,0,0,0)",
+    "right",
   );
-  context.textAlign = "left";
-  drawEncoreBar(context, game, now);
+  dottedRule(context, x + 5, y + 21, 106);
+  fill(context, INK, x + 5, y + 25, 106, 11);
+  const width = Math.floor(104 * encoreFraction(game));
+
+  for (let stripe = 0; stripe < width; stripe += 8) {
+    const color = ready ? (RAINBOW[(stripe / 8 + beat) % 4] ?? PINK) : PINK;
+    fill(context, color, x + 6 + stripe, y + 26, Math.min(8, width - stripe), 9);
+  }
+
+  const label = game.encoreMeter >= ENCORE_FULL ? "E: ENCORE!" : "ENCORE";
+  drawText(context, label, x + 59, y + 28, INK, "center");
+  drawText(context, label, x + 58, y + 27, PAPER, "center");
 };
 
-const MINIMAP_CELL = 5;
-const MINIMAP_X = SCREEN_WIDTH - LEVEL_SIZE * MINIMAP_CELL - 12;
-const MINIMAP_Y = 12;
-
-const minimapColor = (tile: Tile): string => {
-  switch (tile) {
-    case "floor":
-      return "rgba(20,14,28,0.55)";
-    case "door":
-      return "#c98a4b";
-    case "exit":
-      return "#7cf29c";
-    default:
-      return "rgba(214,204,224,0.65)";
-  }
-};
-
-const drawMinimap = (context: Context, game: Game, now: number): void => {
-  const dot = (x: number, y: number, size: number, color: string): void => {
-    context.fillStyle = color;
-    context.fillRect(
-      MINIMAP_X + x * MINIMAP_CELL - size / 2,
-      MINIMAP_Y + y * MINIMAP_CELL - size / 2,
-      size,
-      size,
-    );
-  };
-
-  for (const [y, row] of game.level.tiles.entries()) {
-    for (const [x, tile] of row.entries()) {
-      dot(x + 0.5, y + 0.5, MINIMAP_CELL, minimapColor(tile));
-    }
-  }
-
-  for (const enemy of game.enemies) {
-    if (enemy.awake && !enemy.dead) {
-      dot(enemy.x, enemy.y, enemy.kind === "ceo" ? 8 : 4, "#ff5a5a");
-    }
-  }
-
-  const { target } = objectiveOf(game);
-  dot(target.x, target.y, 6 + Math.sin(now / 150) * 3, GOLD);
-  const { player } = game;
-  context.save();
-  context.translate(MINIMAP_X + player.x * MINIMAP_CELL, MINIMAP_Y + player.y * MINIMAP_CELL);
-  context.rotate(player.angle);
-  context.fillStyle = "#7cf2ff";
-  context.beginPath();
-  context.moveTo(7, 0);
-  context.lineTo(-5, 5);
-  context.lineTo(-5, -5);
-  context.fill();
-  context.restore();
+const drawClockCard = (context: Context, game: Game): void => {
+  const warning = minutesLeft(game) < CLOCK_WARNING_MINUTES;
+  const blink = warning && Math.floor(game.time * 4) % 2 === 0;
+  paperCard(context, MIDDLE_X - 46, MARGIN, 92, 22, blink ? RED : CREAM);
+  drawPoster(
+    context,
+    formatClock(game.minutes),
+    MIDDLE_X,
+    MARGIN + 4,
+    1,
+    blink ? PAPER : warning ? RED : INK,
+    "rgba(0,0,0,0)",
+    "center",
+  );
 };
 
 const drawObjective = (context: Context, game: Game): void => {
@@ -341,22 +168,77 @@ const drawObjective = (context: Context, game: Game): void => {
     ? [objective.target.x - player.x, objective.target.y - player.y]
     : flowDirection(buildFlowField(game, objective.target, true), player);
 
-  centered(context, objective.text, 62, "bold 18px monospace", "#fff");
+  const width = textWidth(objective.text) + 22;
+  const left = MIDDLE_X - width / 2;
+  fill(context, INK, left, 33, width, 13);
+  drawText(context, objective.text, left + 17, 36, PAPER);
   context.save();
-  context.translate(VIEW_CENTER_X, 26);
+  context.translate(Math.round(left + 8), 39);
   context.rotate(Math.atan2(dirY, dirX) - player.angle);
   context.fillStyle = GOLD;
-  context.strokeStyle = "#000";
-  context.lineWidth = 2;
   context.beginPath();
-  context.moveTo(0, -18);
-  context.lineTo(14, 12);
-  context.lineTo(0, 5);
-  context.lineTo(-14, 12);
-  context.closePath();
+  context.moveTo(0, -5);
+  context.lineTo(5, 4);
+  context.lineTo(0, 2);
+  context.lineTo(-5, 4);
   context.fill();
-  context.stroke();
   context.restore();
+};
+
+const MAP_CELL = 3;
+const MAP_SIZE = LEVEL_SIZE * MAP_CELL;
+const MAP_X = VIEW_WIDTH - MAP_SIZE - MARGIN - 2;
+const MAP_Y = MARGIN + 2;
+
+const mapInk = (tile: Tile): string | null => {
+  switch (tile) {
+    case "floor":
+      return null;
+    case "door":
+      return GOLD;
+    case "exit":
+      return GREEN;
+    case "glass":
+      return TEAL;
+    case "concrete":
+    case "cubicle":
+    case "whiteboard":
+    case "secret":
+      return DUSK;
+  }
+};
+
+const drawMinimap = (context: Context, game: Game): void => {
+  const dot = (x: number, y: number, size: number, color: string): void => {
+    fill(context, color, MAP_X + x * MAP_CELL - size / 2, MAP_Y + y * MAP_CELL - size / 2, size, size);
+  };
+
+  paperCard(context, MAP_X - 2, MAP_Y - 2, MAP_SIZE + 4, MAP_SIZE + 4);
+
+  for (const [y, row] of game.level.tiles.entries()) {
+    for (const [x, tile] of row.entries()) {
+      const ink = game.smashed.has(y * LEVEL_SIZE + x) ? null : mapInk(tile);
+
+      if (ink !== null) {
+        fill(context, ink, MAP_X + x * MAP_CELL, MAP_Y + y * MAP_CELL, MAP_CELL, MAP_CELL);
+      }
+    }
+  }
+
+  for (const enemy of game.enemies) {
+    if (enemy.awake && !enemy.dead) {
+      dot(enemy.x, enemy.y, enemy.kind === "ceo" ? 5 : 3, RED);
+    }
+  }
+
+  const { target } = objectiveOf(game);
+  const pulse = Math.floor(game.time * 5) % 2 === 0 ? 5 : 7;
+  dot(target.x, target.y, pulse, INK);
+  dot(target.x, target.y, pulse - 2, GOLD);
+  const { player } = game;
+  dot(player.x + Math.cos(player.angle), player.y + Math.sin(player.angle), 2, INK);
+  dot(player.x, player.y, 5, INK);
+  dot(player.x, player.y, 3, PINK);
 };
 
 const drawCombo = (context: Context, game: Game): void => {
@@ -364,321 +246,241 @@ const drawCombo = (context: Context, game: Game): void => {
     return;
   }
 
-  const pop = Math.max(0, game.comboTimer - COMBO_SECONDS + 0.2) * 90;
-  text(context, `x${game.combo}`, 18, 58, `bold ${Math.round(48 + pop)}px monospace`, PINK);
-  text(context, "COMBO", 20, 78, "bold 16px monospace", "#fff");
-  context.fillStyle = GOLD;
-  context.fillRect(20, 86, (110 * game.comboTimer) / COMBO_SECONDS, 6);
+  const fresh = game.comboTimer > COMBO_SECONDS - 0.12;
+  const value = `X${game.combo}`;
+  const scale = fresh ? 4 : 3;
+  drawPoster(context, value, MARGIN + 3, MARGIN + 2, scale, game.combo >= 8 ? PINK : GOLD, INK);
+  fill(context, INK, MARGIN + 2, 54, 72, 6);
+  fill(context, RED, MARGIN + 3, 55, (70 * game.comboTimer) / COMBO_SECONDS, 4);
+  drawText(context, "COMBO", posterWidth(value, 3) + 17, 38, INK);
+  drawText(context, "COMBO", posterWidth(value, 3) + 16, 37, PAPER);
 };
 
 const drawBossBar = (context: Context, game: Game): void => {
-  const ceo = game.enemies.find((enemy) => enemy.kind === "ceo" && enemy.awake && !enemy.dead);
+  const boss = game.enemies.find((enemy) => enemy.kind === "ceo" && enemy.awake && !enemy.dead);
 
-  if (ceo === undefined) {
+  if (boss === undefined) {
     return;
   }
 
-  context.fillStyle = "#1a141ecc";
-  context.fillRect(240, 116, 480, 22);
-  context.fillStyle = game.allHands ? RED : "#b388ff";
-  context.fillRect(243, 119, (474 * ceo.health) / ENEMY_STATS.ceo.health, 16);
-  centered(context, "THE CEO", 133, "bold 15px monospace", "#fff");
+  const width = 210;
+  const left = MIDDLE_X - width / 2;
+  const phase = ["Performance review", "All-hands", "Hostile takeover"][game.ceo.phase - 1] ?? "";
+  paperCard(context, left - 4, 52, width + 8, 24);
+  drawText(context, "THE CEO", left, 55, INK);
+  drawText(context, phase, left + width, 55, RED, "right");
+  fill(context, INK, left, 64, width, 9);
+  fill(
+    context,
+    game.ceo.shield > 0 ? GOLD : RED,
+    left + 1,
+    65,
+    ((width - 2) * boss.health) / ENEMY_STATS.ceo.health,
+    7,
+  );
+
+  for (let mark = 1; mark < 3; mark += 1) {
+    const at = (width * mark * CEO_PHASE_HEALTH) / ENEMY_STATS.ceo.health;
+    fill(context, PAPER, left + at, 64, 2, 9);
+  }
 };
 
 const drawPopups = (context: Context, game: Game): void => {
   for (const [index, popup] of game.popups.entries()) {
-    context.globalAlpha = Math.min(1, popup.life * 2);
-    text(
-      context,
-      popup.text,
-      VIEW_CENTER_X + 40,
-      VIEW_CENTER_Y - 20 - index * 26 - (1 - popup.life) * 24,
-      "bold 22px monospace",
-      index === 0 ? GOLD : "#fff",
-    );
-    context.globalAlpha = 1;
+    if (popup.life < 0.25 && Math.floor(popup.life * 24) % 2 === 0) {
+      continue;
+    }
+
+    const x = MIDDLE_X + 26;
+    const y = MIDDLE_Y - 14 - index * 12 - (1 - popup.life) * 12;
+    drawText(context, popup.text, x + 1, y + 1, INK);
+    drawText(context, popup.text, x, y, index === 0 ? GOLD : PAPER);
   }
 };
 
-const drawOverlayFlashes = (context: Context, game: Game): void => {
-  if (game.damageFlash > 0) {
-    context.fillStyle = `rgba(229,57,53,${(game.damageFlash * 0.7).toFixed(3)})`;
-    context.fillRect(0, 0, SCREEN_WIDTH, STATUS_BAR_TOP);
+const drawBubble = (context: Context, words: string, x: number, y: number): void => {
+  const width = textWidth(words) + 9;
+  const left = Math.min(VIEW_WIDTH - width - 3, Math.max(3, x - width / 2));
+  fill(context, INK, left - 1, y - 1, width + 2, 14);
+  fill(context, PAPER, left, y, width, 12);
+  drawText(context, words, left + 5, y + 3, INK);
+  fill(context, INK, x - 3, y + 13, 7, 2);
+  fill(context, PAPER, x - 2, y + 12, 5, 2);
+  fill(context, INK, x - 1, y + 14, 3, 3);
+};
+
+const TAG_RANGE = 13;
+
+const drawOverhead = (context: Context, game: Game, camera: Camera, enemy: Enemy): void => {
+  const spot = spotFor(camera, enemy);
+
+  if (enemy.dead || !enemy.awake || spot === null || spot.depth > TAG_RANGE) {
+    return;
   }
 
-  if (game.pickupFlash > 0) {
-    context.fillStyle = `rgba(255,213,79,${(game.pickupFlash * 0.6).toFixed(3)})`;
-    context.fillRect(0, 0, SCREEN_WIDTH, STATUS_BAR_TOP);
+  const x = Math.round(spot.x);
+
+  if (x < 0 || x > VIEW_WIDTH || !hasLineOfSight(game, game.player, enemy)) {
+    return;
   }
 
-  if (game.player.dashTimer > 0) {
-    context.strokeStyle = "rgba(255,255,255,0.55)";
-    context.lineWidth = 3;
-    context.beginPath();
+  const size = enemy.kind === "ceo" ? 1 : 0.88;
+  const top = Math.max(66, Math.round(camera.horizon + spot.scale * (0.5 - size)) - 16);
+  const charging = enemy.kind === "ceo" && game.ceo.chargeWindup > 0;
 
-    for (let line = 0; line < 28; line += 1) {
-      const angle = (line / 28) * Math.PI * 2 + game.time * 9;
-      context.moveTo(VIEW_CENTER_X + Math.cos(angle) * 260, VIEW_CENTER_Y + Math.sin(angle) * 150);
-      context.lineTo(VIEW_CENTER_X + Math.cos(angle) * 620, VIEW_CENTER_Y + Math.sin(angle) * 380);
+  if (isWindingUp(enemy) || charging) {
+    tag(context, "!", x, top, RED);
+  } else if (inLaunchRange(enemy)) {
+    tag(context, "LAUNCH", x, top, Math.floor(game.time * 9) % 2 === 0 ? RED : GOLD);
+  } else if (enemy.barkTimer > 0) {
+    drawBubble(context, enemy.bark, x, top - 2);
+  }
+};
+
+const drawLabels = (context: Context, game: Game, camera: Camera): void => {
+  for (const enemy of game.enemies) {
+    drawOverhead(context, game, camera, enemy);
+  }
+
+  for (const label of game.labels) {
+    const spot = spotFor(camera, label);
+
+    if (spot === null || !hasLineOfSight(game, game.player, label)) {
+      continue;
     }
 
-    context.stroke();
+    const rise = (1 - label.life / LABEL_SECONDS) * 24;
+    const y = Math.max(60, camera.horizon - spot.scale * 0.2 - rise);
+    tag(context, label.text, Math.round(spot.x), Math.round(y), TONE_INKS[label.tone]);
+  }
+};
+
+const drawBanner = (context: Context, banner: Banner): void => {
+  const width = Math.max(
+    posterWidth(banner.title, 3) + 30,
+    textWidth(banner.subtitle) + 24,
+  );
+  const age = BANNER_SECONDS - banner.life;
+  const open = Math.min(1, age / 0.09);
+  const shut = Math.min(1, banner.life / 0.14);
+  const left = MIDDLE_X - width / 2;
+  const top = 80;
+  const slam = age < 0.09 ? 6 : 0;
+  context.save();
+  context.beginPath();
+  context.rect(left - 4 + (1 - shut) * width, top - 6, (width + 10) * open * shut, 76);
+  context.clip();
+  paperCard(context, left, top - slam, width, 64);
+  fill(context, TONE_INKS[banner.tone], left + 3, top + 3 - slam, width - 6, 3);
+  drawPoster(
+    context,
+    banner.title,
+    MIDDLE_X,
+    top + 9 - slam,
+    3,
+    TONE_INKS[banner.tone],
+    INK,
+    "center",
+  );
+  drawText(context, banner.subtitle, MIDDLE_X, top + 55 - slam, INK, "center");
+  context.restore();
+};
+
+const drawPhone = (context: Context, game: Game): void => {
+  if (game.phone === null) {
+    return;
+  }
+
+  const lines = wrapText(game.phone.text, 17);
+  const age = PHONE_SECONDS - game.phone.life;
+  const slide = Math.max(0, 1 - age / 0.18, 1 - game.phone.life / 0.18);
+  const buzz = age < 0.5 ? Math.round(Math.sin(age * 90)) : 0;
+  const width = 118;
+  const height = 19 + lines.length * 10;
+  const left = VIEW_WIDTH - width - MARGIN + slide * (width + 12) + buzz;
+  const top = 90;
+  fill(context, INK, left - 1, top - 1, width + 2, height + 2);
+  fill(context, NAVY, left, top, width, height);
+  fill(context, PINK, left + 5, top + 4, 8, 8);
+  drawText(context, "MIA", left + 17, top + 5, PAPER);
+  drawText(context, "NOW", left + width - 5, top + 5, MIST, "right");
+  fill(context, TEAL, left + 4, top + 14, width - 8, height - 17);
+
+  for (const [index, line] of lines.entries()) {
+    drawText(context, line, left + 8, top + 17 + index * 10, PAPER);
   }
 };
 
 const drawCrosshair = (context: Context, game: Game): void => {
-  context.fillStyle = "rgba(255,255,255,0.8)";
-  context.fillRect(VIEW_CENTER_X - 12, VIEW_CENTER_Y - 1, 8, 2);
-  context.fillRect(VIEW_CENTER_X + 4, VIEW_CENTER_Y - 1, 8, 2);
-  context.fillRect(VIEW_CENTER_X - 1, VIEW_CENTER_Y - 12, 2, 8);
-  context.fillRect(VIEW_CENTER_X - 1, VIEW_CENTER_Y + 4, 2, 8);
-  const dash = 1 - game.player.dashCooldown / DASH_COOLDOWN;
-  context.fillStyle = dash >= 1 ? "#7cf2ff" : "rgba(255,255,255,0.4)";
-  context.fillRect(VIEW_CENTER_X - 16, VIEW_CENTER_Y + 22, 32 * dash, 3);
+  for (const [x, y, width, height] of [
+    [-8, 0, 5, 1],
+    [4, 0, 5, 1],
+    [0, -8, 1, 5],
+    [0, 4, 1, 5],
+  ] as const) {
+    fill(context, INK, MIDDLE_X + x - 1, MIDDLE_Y + y - 1, width + 2, height + 2);
+    fill(context, PAPER, MIDDLE_X + x, MIDDLE_Y + y, width, height);
+  }
+
+  const ready = 1 - game.player.dashCooldown / DASH_COOLDOWN;
+  fill(context, INK, MIDDLE_X - 10, MIDDLE_Y + 14, 21, 4);
+  fill(context, ready >= 1 ? AQUA : DUSK, MIDDLE_X - 9, MIDDLE_Y + 15, 19 * ready, 2);
 
   if (game.hitMarker > 0) {
-    context.strokeStyle = PINK;
-    context.lineWidth = 4;
-    context.beginPath();
-
-    for (const [x, y] of [
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1],
-    ] as const) {
-      context.moveTo(VIEW_CENTER_X + x * 9, VIEW_CENTER_Y + y * 9);
-      context.lineTo(VIEW_CENTER_X + x * 19, VIEW_CENTER_Y + y * 19);
+    for (const side of [-1, 1]) {
+      for (let step = 5; step < 11; step += 1) {
+        fill(context, RED, MIDDLE_X + side * step, MIDDLE_Y + step, 2, 2);
+        fill(context, RED, MIDDLE_X + side * step, MIDDLE_Y - step, 2, 2);
+      }
     }
-
-    context.stroke();
   }
 };
 
-export const drawPlayHud = (context: Context, game: Game, locked: boolean, now: number): void => {
-  drawOverlayFlashes(context, game);
-  drawWeapon(context, game);
+const drawRush = (context: Context, game: Game): void => {
+  if (game.player.dashTimer <= 0) {
+    return;
+  }
+
+  context.strokeStyle = PAPER;
+  context.lineWidth = 2;
+  context.beginPath();
+
+  for (let line = 0; line < 30; line += 1) {
+    const angle = (line / 30) * Math.PI * 2 + game.time * 9;
+    context.moveTo(MIDDLE_X + Math.cos(angle) * 150, MIDDLE_Y + Math.sin(angle) * 95);
+    context.lineTo(MIDDLE_X + Math.cos(angle) * 320, MIDDLE_Y + Math.sin(angle) * 210);
+  }
+
+  context.stroke();
+};
+
+export const drawPlayHud = (context: Context, game: Game, locked: boolean): void => {
+  const camera = cameraFor(game);
+  drawRush(context, game);
+  drawLabels(context, game, camera);
   drawCrosshair(context, game);
   drawPopups(context, game);
+  drawVitals(context, game);
+  drawScore(context, game);
+  drawClockCard(context, game);
   drawObjective(context, game);
   drawCombo(context, game);
-  drawBossBar(context, game);
-  drawMinimap(context, game, now);
+  drawMinimap(context, game);
+  drawPhone(context, game);
+
+  if (game.banner === null) {
+    drawBossBar(context, game);
+  } else {
+    drawBanner(context, game.banner);
+  }
 
   if (game.messageTimer > 0) {
-    centered(context, game.message, 98, "bold 26px monospace", GOLD);
+    const width = textWidth(game.message) + 12;
+    fill(context, INK, MIDDLE_X - width / 2, VIEW_HEIGHT - 66, width, 13);
+    drawText(context, game.message, MIDDLE_X, VIEW_HEIGHT - 63, GOLD, "center");
   }
 
   if (!locked && game.screen === "playing") {
-    centered(
-      context,
-      "Click to capture the mouse",
-      STATUS_BAR_TOP - 16,
-      "bold 16px monospace",
-      "#ffffffaa",
-    );
-  }
-
-  drawStatusBar(context, game, now);
-};
-
-const backdrop = (context: Context, hue: string, now: number): void => {
-  const gradient = context.createLinearGradient(0, 0, 0, SCREEN_HEIGHT);
-  gradient.addColorStop(0, hue);
-  gradient.addColorStop(1, "#0b0710");
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-  const time = now / 1000;
-
-  for (let beam = 0; beam < 5; beam += 1) {
-    const sway = Math.sin(time * 0.7 + beam * 1.3) * 120;
-    context.fillStyle = beam % 2 === 0 ? "rgba(255,79,163,0.10)" : "rgba(124,242,255,0.08)";
-    context.beginPath();
-    context.moveTo(120 + beam * 180, SCREEN_HEIGHT);
-    context.lineTo(60 + beam * 180 + sway, 0);
-    context.lineTo(180 + beam * 180 + sway, 0);
-    context.fill();
-  }
-
-  for (let star = 0; star < 60; star += 1) {
-    const twinkle = (Math.sin(time * 3 + star) + 1) / 2;
-    context.fillStyle = `rgba(255,255,255,${(0.2 + twinkle * 0.6).toFixed(2)})`;
-    context.fillRect((star * 157) % SCREEN_WIDTH, (star * 71) % 320, 2, 2);
-  }
-};
-
-const drawSkyline = (context: Context): void => {
-  context.fillStyle = "#140f1c";
-
-  for (let building = 0; building < 16; building += 1) {
-    const height = 80 + ((building * 53) % 130);
-    context.fillRect(building * 62, SCREEN_HEIGHT - height, 56, height);
-  }
-
-  context.fillStyle = "#ffd54f55";
-
-  for (let window = 0; window < 90; window += 1) {
-    const x = (window * 37) % SCREEN_WIDTH;
-    const y = SCREEN_HEIGHT - 20 - ((window * 29) % 150);
-    context.fillRect(x, y, 6, 8);
-  }
-};
-
-const drawTitle = (context: Context, game: Game, now: number): void => {
-  backdrop(context, game.retro ? "#0f3a6b" : "#3a1047", now);
-  drawSkyline(context);
-  const bounce = Math.sin(now / 300) * 4;
-  centered(context, "ESCAPE THE OFFICE", 130 + bounce, "bold 72px monospace", PINK);
-  centered(context, "It's 6:30. The Taylor Swift concert is at 8:00.", 182, HEADING, "#fff");
-  centered(context, "Every KO buys back time. So make some noise.", 212, HEADING, GOLD);
-
-  for (const [index, [keys, action]] of CONTROLS.entries()) {
-    context.textAlign = "right";
-    text(context, keys, VIEW_CENTER_X - 14, 262 + index * 27, "bold 18px monospace", "#7cf2ff");
-    context.textAlign = "left";
-    text(context, action, VIEW_CENTER_X + 14, 262 + index * 27, "18px monospace", "#fff");
-  }
-
-  if (Math.floor(now / 500) % 2 === 0) {
-    centered(context, "PRESS ENTER", 470, "bold 38px monospace", "#7cf29c");
-  }
-
-  const modes = [game.retro ? "1989 MODE" : "", game.party ? "PARTY MODE" : ""].join("  ").trim();
-  centered(context, modes, 510, HEADING, GOLD);
-};
-
-const drawConcert = (context: Context, now: number): void => {
-  const time = now / 1000;
-  context.fillStyle = "#1a0b26";
-  context.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-
-  for (let beam = 0; beam < 9; beam += 1) {
-    const sway = Math.sin(time * 1.4 + beam) * 200;
-    context.fillStyle = `hsl(${(beam * 47 + time * 60) % 360} 95% 65% / 0.2)`;
-    context.beginPath();
-    context.moveTo(80 + beam * 100, 0);
-    context.lineTo(beam * 120 + sway - 60, 440);
-    context.lineTo(beam * 120 + sway + 60, 440);
-    context.fill();
-  }
-
-  context.fillStyle = "#2c1440";
-  context.fillRect(140, 400, 680, 60);
-
-  for (let bulb = 0; bulb < 34; bulb += 1) {
-    context.fillStyle = (bulb + Math.floor(time * 6)) % 3 === 0 ? GOLD : PINK;
-    context.fillRect(144 + bulb * 20, 402, 10, 6);
-  }
-
-  for (let person = 0; person < 75; person += 1) {
-    const row = person % 3;
-    const x = Math.floor(person / 3) * 40 + row * 13;
-    const y = 480 + row * 38 - Math.abs(Math.sin(time * 6.9 + person * 1.7)) * 16;
-    context.fillStyle = ["#0d0614", "#130a1c", "#190e25"][row] ?? "#000";
-    context.fillRect(x, y, 26, 140);
-    context.beginPath();
-    context.arc(x + 13, y - 6, 12, 0, Math.PI * 2);
-    context.fill();
-    const wave = Math.sin(time * 3.4 + person) * 8;
-    context.fillRect(x + 22 + wave / 2, y - 34, 6, 40);
-    context.fillStyle = `hsl(${(person * 53 + time * 120) % 360} 95% 65%)`;
-    context.fillRect(x + 20 + wave, y - 38, 10, 6);
-  }
-
-  for (let piece = 0; piece < 130; piece += 1) {
-    const x = (piece * 131 + Math.sin(time * 2 + piece) * 30) % SCREEN_WIDTH;
-    const y = (piece * 89 + time * (60 + (piece % 7) * 22)) % SCREEN_HEIGHT;
-    context.fillStyle = `hsl(${(piece * 67) % 360} 90% 66%)`;
-    context.fillRect(x, y, 6, 4 + (piece % 4));
-  }
-};
-
-const drawWin = (context: Context, game: Game, now: number): void => {
-  const spare = Math.max(0, minutesLeft(game));
-  const seats = game.vinyls >= LEVELS.length ? "On stage" : ratingFor(spare);
-  const record = game.score >= game.bestScore ? "  NEW BEST!" : "";
-  drawConcert(context, now);
-  context.fillStyle = "rgba(13,6,20,0.62)";
-  context.fillRect(150, 40, 660, 340);
-  centered(context, "YOU MADE IT!", 112, "bold 72px monospace", PINK);
-  centered(
-    context,
-    `${formatClock(game.minutes)}, ${Math.floor(spare)} minutes to spare`,
-    154,
-    HEADING,
-    "#fff",
-  );
-  centered(context, `Your seats: ${seats}`, 206, "bold 38px monospace", GOLD);
-  centered(
-    context,
-    `Score ${game.score.toLocaleString("en-US")}${record}`,
-    252,
-    "bold 28px monospace",
-    "#9ad0ff",
-  );
-  centered(context, `Best ${game.bestScore.toLocaleString("en-US")}`, 280, SMALL, "#d6cce0");
-  centered(
-    context,
-    `KOs ${game.kills}   Best combo x${game.bestCombo}   Vinyls ${game.vinyls}/${LEVELS.length}`,
-    314,
-    SMALL,
-    "#d6cce0",
-  );
-  centered(context, "Press Enter to clock in again", 356, HEADING, "#7cf29c");
-};
-
-const LOSS_TIPS = [
-  "Tip: dash through memos to return them to sender.",
-  "Tip: printers explode. Interns hate that.",
-  "Tip: a full Encore makes you untouchable. Press E.",
-  "Tip: confetti at point-blank range ends most meetings.",
-  "Tip: some whiteboards have a lucky number on them.",
-];
-
-const drawLose = (context: Context, game: Game, now: number): void => {
-  backdrop(context, "#3b0d0d", now);
-  centered(context, "NOT TONIGHT", 160, "bold 80px monospace", RED);
-  centered(context, game.lossReason, 230, "bold 30px monospace", "#fff");
-  centered(
-    context,
-    `${game.level.name}   KOs ${game.kills}   Score ${game.score.toLocaleString("en-US")}`,
-    276,
-    SMALL,
-    "#d6cce0",
-  );
-  centered(context, LOSS_TIPS[game.kills % LOSS_TIPS.length] ?? "", 340, SMALL, GOLD);
-  centered(context, "Press Enter to retry this floor", 420, "bold 28px monospace", "#7cf29c");
-};
-
-const drawPaused = (context: Context): void => {
-  context.fillStyle = "rgba(10,6,16,0.7)";
-  context.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-  centered(context, "PAUSED", 220, "bold 64px monospace", GOLD);
-  centered(context, "The clock is not running. Hydrate.", 270, HEADING, "#fff");
-  centered(
-    context,
-    "Press Enter to resume, then click to capture the mouse",
-    310,
-    SMALL,
-    "#d6cce0",
-  );
-};
-
-export const drawScreen = (context: Context, game: Game, now: number): void => {
-  switch (game.screen) {
-    case "title":
-      drawTitle(context, game, now);
-      break;
-    case "won":
-      drawWin(context, game, now);
-      break;
-    case "lost":
-      drawLose(context, game, now);
-      break;
-    case "paused":
-      drawPaused(context);
-      break;
-    case "playing":
-      break;
+    drawText(context, "Click to capture the mouse", MIDDLE_X, VIEW_HEIGHT - 12, PAPER, "center");
   }
 };

@@ -6,6 +6,7 @@ import {
   COFFEE_HEALTH,
   CONCERT_START_MINUTES,
   CONFETTI_AMMO,
+  DASH_BUFFER,
   DASH_COOLDOWN,
   DASH_DAMAGE,
   DASH_RANGE,
@@ -26,6 +27,7 @@ import {
   GAME_MINUTES_PER_SECOND,
   IDLE_SECONDS,
   LEVEL_SIZE,
+  PHONE_WARNINGS,
   PICKUP_RANGE,
   PLAYER_MAX_CONFETTI,
   PLAYER_MAX_HEALTH,
@@ -54,7 +56,17 @@ import {
 import { replyAll, updateEnemies, updateMemos } from "./enemies";
 import { LEVELS } from "./levels";
 import type { Level, Point } from "./levels";
-import { burst, createEnemy, shake, showMessage } from "./state";
+import {
+  burst,
+  createCeo,
+  createEnemy,
+  playSound,
+  shake,
+  showBanner,
+  showLabel,
+  showMessage,
+  textFromMia,
+} from "./state";
 import type { Cheat, Game, Input, Pickup, Player } from "./state";
 import { hasLineOfSight, moveBody, tileAt, tileKey } from "./world";
 
@@ -86,6 +98,7 @@ const freshPlayer = (level: Level): Player => ({
   mercyTimer: 0,
   dashTimer: 0,
   dashCooldown: 0,
+  dashBuffer: 0,
   dashX: 0,
   dashY: 0,
 });
@@ -112,14 +125,19 @@ export const loadLevel = (game: Game, index: number): void => {
   game.memos = [];
   game.particles = [];
   game.popups = [];
+  game.labels = [];
+  game.smashed = new Set();
+  game.bowlChain = 0;
+  game.hitstop = 0;
+  game.scare = 0;
+  game.barkGap = 0;
+  game.pityTimer = 0;
   game.combo = 0;
   game.comboTimer = 0;
   game.encoreTimer = 0;
   game.elevatorCalled = false;
   game.elevatorTimer = 0;
-  game.allHands = false;
-  game.summonTimer = 0;
-  game.summonCount = 0;
+  game.ceo = createCeo();
   game.damageFlash = 0;
   game.pickupFlash = 0;
   game.hitMarker = 0;
@@ -131,8 +149,25 @@ export const loadLevel = (game: Game, index: number): void => {
     score: game.score,
     kills: game.kills,
     vinyls: game.vinyls,
+    launches: game.launches,
   };
-  showMessage(game, level.name);
+  game.message = "";
+  game.messageTimer = 0;
+};
+
+const FLOOR_TEXTS = [
+  "Doors just opened!! Where ARE you?",
+  "Got us bracelets. Saved your spot.",
+  "The opener is on. Someone is eyeing your spot.",
+  "Lights went down for a second. I screamed.",
+  "I can hear the intro tape. RUN.",
+] as const;
+
+const enterFloor = (game: Game): void => {
+  const [floor = "", name = ""] = game.level.name.split(": ");
+  const left = Math.ceil(minutesLeft(game));
+  showBanner(game, floor.toUpperCase(), `${name}. ${left} minutes to showtime`, "gold");
+  textFromMia(game, FLOOR_TEXTS[game.levelIndex] ?? "");
 };
 
 export const createGame = (startLevel = 0, startMinutes: number = CLOCK_START_MINUTES): Game => {
@@ -152,11 +187,23 @@ export const createGame = (startLevel = 0, startMinutes: number = CLOCK_START_MI
     memos: [],
     particles: [],
     popups: [],
-    checkpoint: { staples: 0, confetti: 0, minutes: startMinutes, score: 0, kills: 0, vinyls: 0 },
+    labels: [],
+    banner: null,
+    phone: null,
+    smashed: new Set(),
+    checkpoint: { staples: 0, confetti: 0, minutes: startMinutes, score: 0, kills: 0, vinyls: 0, launches: 0 },
     retries: 0,
     time: 0,
     minutes: startMinutes,
     kills: 0,
+    launches: 0,
+    longestBowl: 0,
+    bowlChain: 0,
+    hitstop: 0,
+    scare: 0,
+    barkGap: 0,
+    pityTimer: 0,
+    learnedLaunch: false,
     score: 0,
     bestScore: 0,
     combo: 0,
@@ -171,9 +218,7 @@ export const createGame = (startLevel = 0, startMinutes: number = CLOCK_START_MI
     idleTimer: 0,
     elevatorCalled: false,
     elevatorTimer: 0,
-    allHands: false,
-    summonTimer: 0,
-    summonCount: 0,
+    ceo: createCeo(),
     message: "",
     messageTimer: 0,
     lossReason: "",
@@ -194,6 +239,9 @@ const startRun = (game: Game): void => {
   game.player = freshPlayer(levelAt(game.startLevel));
   game.minutes = game.startMinutes;
   game.kills = 0;
+  game.launches = 0;
+  game.longestBowl = 0;
+  game.learnedLaunch = false;
   game.score = 0;
   game.retries = 0;
   game.bestCombo = 0;
@@ -202,10 +250,11 @@ const startRun = (game: Game): void => {
   game.encoreMeter = 0;
   loadLevel(game, game.startLevel);
   game.screen = "playing";
+  enterFloor(game);
 };
 
 const retryLevel = (game: Game): void => {
-  const { staples, confetti, minutes, score, kills, vinyls } = game.checkpoint;
+  const { staples, confetti, minutes, score, kills, vinyls, launches } = game.checkpoint;
   game.retries += 1;
   game.player.health = Math.min(
     RETRY_MAX_HEALTH,
@@ -218,8 +267,10 @@ const retryLevel = (game: Game): void => {
   game.score = score;
   game.kills = kills;
   game.vinyls = vinyls;
+  game.launches = launches;
   loadLevel(game, game.levelIndex);
   game.screen = "playing";
+  enterFloor(game);
 };
 
 export const formatClock = (minutes: number): string => {
@@ -277,7 +328,7 @@ export const objectiveOf = (game: Game): Objective => {
 const lose = (game: Game, reason: string): void => {
   game.screen = "lost";
   game.lossReason = reason;
-  game.sounds.push("lose");
+  playSound(game, "lose");
 };
 
 const completeLevel = (game: Game): void => {
@@ -288,7 +339,8 @@ const completeLevel = (game: Game): void => {
       Math.min(PLAYER_MAX_HEALTH, game.player.health + FLOOR_CLEAR_HEALTH),
     );
     loadLevel(game, game.levelIndex + 1);
-    game.sounds.push("level");
+    playSound(game, "level");
+    enterFloor(game);
 
     return;
   }
@@ -296,7 +348,7 @@ const completeLevel = (game: Game): void => {
   game.score += Math.max(0, Math.floor(minutesLeft(game))) * SPARE_MINUTE_POINTS;
   game.bestScore = Math.max(game.bestScore, game.score);
   game.screen = "won";
-  game.sounds.push("win");
+  playSound(game, "win");
 };
 
 const updateDoors = (game: Game, dt: number): void => {
@@ -315,7 +367,7 @@ const updateDoors = (game: Game, dt: number): void => {
 
     if (near && !door.opening && !secret) {
       door.opening = true;
-      game.sounds.push("door");
+      playSound(game, "door", { x: player.x + offsetX, y: player.y + offsetY });
     }
 
     if (door.opening) {
@@ -337,8 +389,8 @@ const updateElevator = (game: Game, dt: number): void => {
   }
 
   if (game.elevatorTimer <= 0) {
-    showMessage(game, "Ding! Going down.");
-    game.sounds.push("level");
+    showBanner(game, "GOING DOWN", "The elevator is here", "blue");
+    playSound(game, "level");
   }
 };
 
@@ -352,8 +404,8 @@ const takeExit = (game: Game): boolean => {
   if (!game.elevatorCalled) {
     game.elevatorCalled = true;
     game.elevatorTimer = ELEVATOR_SECONDS;
-    showMessage(game, "Elevator called. Hold them off!");
     replyAll(game);
+    showMessage(game, "Elevator called. Hold them off!");
   }
 
   return false;
@@ -372,7 +424,7 @@ const leavesFloor = (game: Game): boolean => {
 
   if (game.messageTimer <= 0) {
     showMessage(game, "Need the keycard");
-    game.sounds.push("denied");
+    playSound(game, "denied");
   }
 
   return false;
@@ -419,7 +471,7 @@ const applyPickup = (game: Game, pickup: Pickup): boolean => {
     case "cat":
       player.health += CAT_HEALTH;
       showMessage(game, `The office cat approves. +${CAT_HEALTH} health`);
-      game.sounds.push("meow");
+      playSound(game, "meow");
       break;
   }
 
@@ -437,14 +489,18 @@ const collectPickups = (game: Game): void => {
     if (!pickup.taken && near && applyPickup(game, pickup)) {
       pickup.taken = true;
       game.pickupFlash = 0.2;
-      game.sounds.push("pickup");
+      playSound(game, "pickup");
     }
   }
 };
 
+const turnPlayer = (game: Game, input: Input, dt: number): void => {
+  game.player.angle += input.turn * PLAYER_TURN_SPEED * dt + input.mouseTurn;
+};
+
 const movePlayer = (game: Game, input: Input, dt: number): void => {
   const { player } = game;
-  player.angle += input.turn * PLAYER_TURN_SPEED * dt + input.mouseTurn;
+  turnPlayer(game, input, dt);
   const dirX = Math.cos(player.angle);
   const dirY = Math.sin(player.angle);
   let moveX = dirX * input.forward - dirY * input.strafe;
@@ -456,12 +512,13 @@ const movePlayer = (game: Game, input: Input, dt: number): void => {
     moveY /= length;
   }
 
-  if (input.dash && player.dashCooldown <= 0) {
+  if (player.dashBuffer > 0 && player.dashCooldown <= 0) {
+    player.dashBuffer = 0;
     player.dashX = length > 0 ? moveX : dirX;
     player.dashY = length > 0 ? moveY : dirY;
     player.dashTimer = DASH_SECONDS;
     player.dashCooldown = DASH_COOLDOWN;
-    game.sounds.push("dash");
+    playSound(game, "dash");
   }
 
   if (player.dashTimer > 0) {
@@ -476,10 +533,12 @@ const movePlayer = (game: Game, input: Input, dt: number): void => {
     revealSecretsNear(game, player.x, player.y, 0.5);
 
     for (const enemy of game.enemies) {
-      const near = Math.hypot(enemy.x - player.x, enemy.y - player.y) <= DASH_RANGE;
+      const near =
+        !enemy.dead && Math.hypot(enemy.x - player.x, enemy.y - player.y) <= DASH_RANGE;
 
       if (near && enemy.hurtTimer <= 0) {
-        damageEnemy(game, enemy, DASH_DAMAGE, player, 6);
+        showLabel(game, "Ram!", enemy, "gold");
+        damageEnemy(game, enemy, DASH_DAMAGE, player, 6, "heavy");
         shake(game, 0.2);
       }
     }
@@ -502,15 +561,16 @@ const updatePlayer = (game: Game, input: Input, dt: number): void => {
   player.mercyTimer = Math.max(0, player.mercyTimer - dt);
   player.attackTimer = Math.max(0, player.attackTimer - dt);
   player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+  player.dashBuffer = Math.max(0, player.dashBuffer - dt);
   movePlayer(game, input, dt);
 
   if (input.encore && game.encoreTimer <= 0 && game.encoreMeter >= ENCORE_FULL) {
     game.encoreTimer = ENCORE_SECONDS;
     game.encoreMeter = 0;
     burst(game, player.x, player.y, 80, 5, null);
-    showMessage(game, "ENCORE!");
+    showBanner(game, "ENCORE!", "Nobody can touch you", "gold");
     shake(game, 0.5);
-    game.sounds.push("encore");
+    playSound(game, "encore");
   }
 
   if (input.confetti) {
@@ -551,12 +611,30 @@ const applyCheat = (game: Game, cheat: Cheat): void => {
     showMessage(game, game.party ? "PARTY MODE" : "Party's over");
   }
 
-  game.sounds.push("secret");
+  playSound(game, "secret");
+};
+
+const WARNING_TEXTS: Readonly<Record<(typeof PHONE_WARNINGS)[number], string>> = {
+  30: "30 minutes!! I bought you a pretzel.",
+  15: "15. MINUTES.",
+  5: "It's starting it's starting it's STARTING",
+};
+
+const updateClock = (game: Game, dt: number): void => {
+  const before = minutesLeft(game);
+  game.minutes += dt * GAME_MINUTES_PER_SECOND;
+
+  for (const warning of PHONE_WARNINGS) {
+    if (before > warning && minutesLeft(game) <= warning) {
+      textFromMia(game, WARNING_TEXTS[warning]);
+    }
+  }
 };
 
 const updateTimers = (game: Game, dt: number): void => {
   game.time += dt;
-  game.minutes += dt * GAME_MINUTES_PER_SECOND;
+  updateClock(game, dt);
+  game.pityTimer = Math.max(0, game.pityTimer - dt);
   game.messageTimer = Math.max(0, game.messageTimer - dt);
   game.encoreTimer = Math.max(0, game.encoreTimer - dt);
 
@@ -587,8 +665,26 @@ const updateFeedback = (game: Game, dt: number): void => {
     popup.life -= dt;
   }
 
+  for (const label of game.labels) {
+    label.life -= dt;
+  }
+
+  game.scare = Math.max(0, game.scare - dt);
+  game.labels = game.labels.filter((label) => label.life > 0);
   game.particles = game.particles.filter((particle) => particle.life > 0);
   game.popups = game.popups.filter((popup) => popup.life > 0);
+};
+
+const updateCards = (game: Game, dt: number): void => {
+  if (game.banner !== null) {
+    game.banner.life -= dt;
+    game.banner = game.banner.life > 0 ? game.banner : null;
+  }
+
+  if (game.phone !== null) {
+    game.phone.life -= dt;
+    game.phone = game.phone.life > 0 ? game.phone : null;
+  }
 };
 
 export const update = (game: Game, input: Input, dt: number): void => {
@@ -627,6 +723,19 @@ export const update = (game: Game, input: Input, dt: number): void => {
   }
 
   if (leavesFloor(game)) {
+    return;
+  }
+
+  updateCards(game, dt);
+
+  if (input.dash) {
+    game.player.dashBuffer = DASH_BUFFER;
+  }
+
+  if (game.hitstop > 0) {
+    game.hitstop = Math.max(0, game.hitstop - dt);
+    turnPlayer(game, input, dt);
+
     return;
   }
 

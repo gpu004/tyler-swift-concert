@@ -8,12 +8,15 @@ It is 6:30 PM on a Friday. You are stuck on floor 42 of Synergy Corp, and the Ta
 
 ## The loop
 
-Time is the resource and fighting is how you earn it. The clock runs fast, every knockout (KO) buys minutes back, and chained KOs build a score combo and charge an Encore. Standing still loses; charging in wins.
+Soften them up, then launch them. Staples push a coworker into launch range; one heavy hit then sends them flying through colleagues, printers and glass. Only launches win time back, so the fastest way out is loud. Standing still loses, and so does politely stapling everyone.
+
+Every rule should read in one glance: a dizzy coworker with a red LAUNCH tag is a loaded cannonball, and the player picks the target.
 
 ## Clock
 
 - The clock starts at 6:30 PM. One real second is one in-game minute, so doing nothing loses in 90 real seconds.
-- KOs take minutes off the clock (see Enemies). A friendship bracelet takes off 10. The clock never goes earlier than 6:30 PM.
+- Launches take minutes off the clock (see Launching). A friendship bracelet takes off 10. The clock never goes earlier than 6:30 PM.
+- A knockout that is not a launch wins back nothing.
 - A middle manager's "quick sync" adds 3 in-game minutes.
 - At 8:00 PM the game is lost: "The show started without you."
 
@@ -21,7 +24,8 @@ Time is the resource and fighting is how you earn it. The clock runs fast, every
 
 - 100 health (max 100), 80 staples (max 200), 6 confetti shells (max 20), starts facing east.
 - Moves at 5.0 tiles/s, turns at 2.8 rad/s with the keyboard. Collision radius 0.25 tiles.
-- After taking damage the player cannot be hurt again for 0.4 s.
+- After taking damage the player cannot be hurt again for 0.4 s. A hit taken with more than 20 health always leaves at least 1.
+- With 30 health or less, the next knockout drops coffee instead of its usual drop, at most once every 10 s.
 - Finishing a floor restores 40 health.
 
 ### Attacks
@@ -31,10 +35,21 @@ Time is the resource and fighting is how you earn it. The clock runs fast, every
 | Stapler | Automatic hitscan. 1 staple, 10 damage, 0.14 s cooldown, range 16. |
 | Keyboard | Replaces the stapler at 0 staples. Hits everything within 1.6 tiles and 0.8 rad of the aim for 25 damage, 0.4 s cooldown, heavy knockback. |
 | Confetti cannon | 8 hitscan pellets evenly spread over 0.36 rad, 10 damage each, range 9, 1 shell, 0.65 s cooldown, heavy knockback. |
-| Chair dash | 14 tiles/s for 0.2 s in the movement direction (forward if standing still), 0.9 s cooldown. No damage taken while dashing. Rams enemies within 0.8 tiles for 20 damage. |
+| Chair dash | 14 tiles/s for 0.2 s in the movement direction (forward if standing still), 0.9 s cooldown. A press is remembered for 0.15 s. No damage taken while dashing. Rams enemies within 0.8 tiles for 20 damage. |
 | Encore | Needs a full meter. For 6 s: no damage taken, no ammo used, cooldowns halved, 1.25x speed, combo does not expire. |
 
 Shots hit the nearest enemy within 0.4 tiles of the ray (0.5 for the CEO), or the nearest printer within 0.4.
+
+## Launching
+
+- **Launch range.** A coworker left with 20 health or less (60 for the CEO) is in launch range. Entering it makes them dizzy for 1.2 s, once: they stand still and cannot attack.
+- **Heavy hits** are the keyboard, confetti, the chair dash, printers, returned memos and flying bodies. A heavy hit that knocks a coworker out launches them. Staples only drop them.
+- **Flight.** A launched body flies at 13 tiles/s away from the hit for up to 0.7 s, or until it hits a wall. The player's launches bend up to 0.35 rad towards the nearest living coworker in sight within 8 tiles.
+- **Bowling.** A flying body deals 40 heavy damage to every living coworker within 0.75 tiles, once each, and sets off printers it touches.
+- **Glass.** A flying body, or the charging CEO, smashes glass inside the building. The pane becomes floor for the rest of the floor, for everyone. Glass in the outer wall holds.
+- **Minutes back.** Intern 1, manager 2, HR 2, CEO 5. Add 1 when a flying body did it ("Bowled!"). Every pane smashed by a body wins 1 more.
+- A launch is worth double points.
+- **Hitstop.** A launch freezes the game for 0.06 s, a launch of the CEO for 0.3 s. Turning still works and a dash press is remembered.
 
 ## Combo, score and Encore
 
@@ -58,7 +73,7 @@ Maps are 24x24, row 0 at the top, x is the column, y is the row. The player and 
 | --- | --- |
 | `#` | Concrete wall (grey) |
 | `C` | Cubicle partition (blue-grey fabric) |
-| `G` | Glass wall (light cyan, blocks movement and shots) |
+| `G` | Glass wall (light cyan, blocks movement, sight and shots until it is smashed) |
 | `W` | Whiteboard wall (white with marker scribbles) |
 | `D` | Door (wood). Opens by itself when the player faces it (within 60 degrees) from 1.8 tiles, or is within 1.0 tile. Slides open in 0.25 s and stays open. Enemies can't open doors. |
 | `E` | Exit: elevator on levels 1 to 4, revolving door to the street on level 5. Solid. Coming within 1.2 tiles of the revolving door with the keycard wins the game; an elevator has to be called first (see Elevator). Without it the HUD shows "Need the keycard". Nothing else happens in the frame that leaves a floor: no shots, pickups or enemy moves. |
@@ -74,18 +89,28 @@ Maps are 24x24, row 0 at the top, x is the column, y is the row. The player and 
 
 Enemies wake up when they can see the player (clear line of sight within 12 tiles) or get hurt, then chase, running straight at the player only when their whole body fits along the line, and following the shortest open path otherwise. They keep 0.6 tiles apart from each other; the one listed later yields, so two never jam in a doorway. They never block the player, so a crowd can't trap them. Melee needs a clear line of sight too.
 
-| Tile | Enemy | Health | Speed (tiles/s) | Attack | KO minutes | Points | Drops |
+| Tile | Enemy | Health | Speed (tiles/s) | Attack | Launch minutes | Points | Drops |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `i` | Intern | 20 | 3.4 | Melee, 6 damage, 0.8 s cooldown | 1 | 100 | Staples |
-| `m` | Middle manager | 50 | 2.4 | Melee "quick sync", 10 damage plus 3 in-game minutes, 1.2 s cooldown | 2 | 250 | Confetti |
-| `h` | HR rep | 30 | 2.2 | Memo (8 damage) every 1.6 s when in sight, keeps about 4 tiles away and strafes | 2 | 200 | Coffee |
-| `b` | CEO (level 5 boss) | 600 | 2.6 | Fan of 3 memos (12 damage each) every 1.4 s, and melee for 18 damage, 1.0 s cooldown | 5 | 2000 | Keycard |
+| `i` | Intern | 30 | 3.4 | Melee, 6 damage, 0.8 s cooldown | 1 | 100 | Staples |
+| `m` | Middle manager | 60 | 2.4 | Melee "quick sync", 10 damage plus 3 in-game minutes, 1.2 s cooldown | 2 | 250 | Confetti |
+| `h` | HR rep | 40 | 2.2 | Memo (8 damage) every 1.6 s when in sight, keeps about 4 tiles away and strafes | 2 | 200 | Coffee |
+| `b` | CEO (level 5 boss) | 600 | 2.6 | Fan of 3 memos (12 damage each) every 1.4 s, melee for 18 damage, 1.0 s cooldown, and phases (below) | 5 | 2000 | Keycard |
 
 - Melee attacks are telegraphed: within 0.9 tiles the enemy winds up for 0.3 s, then hits if the player is still within 1.2 tiles.
 - Memos fly at 7 tiles/s and stop at walls.
-- At half health the CEO calls an "All-hands meeting!": memo fans grow to 5, and every 6 s two interns arrive at the next reply-all points, up to 6 living interns.
+- Coworkers talk. One who wakes up says a line in a bubble over their head, at most one new bubble a second.
 - Dashing within 0.9 tiles of a memo returns it to sender: it flies at double speed at the nearest living HR rep or CEO within 12 tiles (back the way it came if there is none) and hits the first enemy it touches for 40 damage. Being hit by a memo that is already returned is impossible.
 - Hits knock enemies back (the CEO barely moves). Dead enemies leave a flat corpse sprite and no longer block anything.
+
+## CEO
+
+The CEO has three phases of 200 health. A hit never carries over into the next phase, and each change makes him untouchable for 1 s, so no phase can be skipped.
+
+1. **Performance review.** Memo fans of 3.
+2. **All-hands meeting.** Memo fans of 5, and every 6 s two interns arrive at the next reply-all points, up to 6 living interns.
+3. **Hostile takeover.** Phase 2, plus a charge every 4.5 s when he sees the player from more than 2 tiles away. He winds up for 0.7 s, then runs in a straight line at 10 tiles/s for up to 1.2 s, dealing 25 damage within 0.9 tiles. He smashes glass and sets off printers on the way. Hitting a wall leaves him dizzy for 1.6 s, and he takes double damage until it passes.
+
+He carries the keycard, so he cannot be skipped.
 
 ## Printers
 
@@ -129,27 +154,41 @@ Pickups are taken when the player comes within 0.8 tiles.
 
 ## Screens
 
-- Title screen: game name "Escape the Office", the premise in one line, controls, "Press Enter".
-- Win screen: "You made it!", arrival time, time to spare, KOs, best combo, score, best score, and seats: at least 40 minutes to spare "Backstage", at least 20 "Front row", at least 5 "Floor seats", otherwise "Nosebleeds". Behind it the concert plays: stage, light beams, confetti and a crowd waving glowing bracelets.
-- Lose screens: the clock and health messages above.
+- Title screen: a gig poster pasted on a brick wall, with the game name "Escape the Office", the premise in one line, controls, "Press Enter".
+- Win screen: "You made it!", arrival time, time to spare, KOs, launches, longest bowl, best combo, score, best score, and seats: at least 40 minutes to spare "Backstage", at least 20 "Front row", at least 5 "Floor seats", otherwise "Nosebleeds". Behind it the concert plays: stage, light beams, confetti and a crowd waving glowing bracelets.
+- Lose screens: the clock and health messages above, on a poster stamped "Sold out". Enter works at once.
 
 ## HUD
 
-- Status bar along the bottom: health, staples, confetti, the clock (red when less than 15 in-game minutes are left), score, and the Encore meter.
-- Top centre: the current objective, with an arrow along the shortest path to it (doors count as open). Below it, the message line.
+The view fills the screen and the HUD is pinned over it as torn paper cards.
+
+- Bottom left: health with a segmented bar, staples and confetti. Bottom right: score and the Encore meter.
+- Top centre: the clock card (red when less than 15 in-game minutes are left), and under it the objective with an arrow along the shortest path to it (doors count as open).
 - Top right: minimap with walls, doors, awake enemies, the objective and the player.
-- Top left: combo count and its timer. The CEO's health bar shows once awake.
-- A crosshair with hit markers, KO popups ("+200  -1 MIN"), and the weapon sprite.
+- Top left: combo count and its timer. The CEO's health bar with its phase marks shows once awake.
+- Over coworkers' heads: speech bubbles, a red LAUNCH tag in launch range, a "!" while winding up, and what just happened to them ("Bowled!", "Ram!").
+- **Banner cards** slam in for the big moments: arriving on a floor, the first launch range of a run ("One solid hit sends them flying"), reply-all, Encore, CEO phases, the elevator arriving.
+- **Phone card.** Mia is holding your spot and texts when you reach each floor, and at 30, 15 and 5 minutes to eight.
+- A crosshair with hit markers, KO popups, and the weapon.
 
 ## Feedback
 
-Hits flash the enemy and spray paper, KOs burst into confetti, explosions, cannon shots and damage shake the view, and Encore tints it with disco lights. Both versions synthesise their sound effects and an original looping synth track that gets busier with the combo, during Encore, and when time is short.
+Every hit answers at once in four ways: a flash, a sound, a push and paper. Launches add hitstop, a shake, a trail and a thud where the body lands. Encore tints the view with disco lights.
+
+Sound is synthesised, with no samples. Music sits about 10 dB under the big hits and ducks when they land. Sounds in the world are panned, fade with distance and are muffled behind walls. The original synth-pop loop adds layers with the combo, during Encore and as 8:00 PM approaches.
 
 ## Rendering
 
-- Grid raycaster (DDA) with textured walls, floor and ceiling (carpet and ceiling tiles), distance shading, 75 degree field of view, and billboard sprites sorted back to front with a per-column depth buffer.
+The look is a screen-printed gig poster: few inks, dark outlines, visible dots.
+
+- Internal resolution 480x300 for the world and the HUD alike, scaled up to the window.
+- Grid raycaster (DDA) with textured walls, floor and ceiling, distance shading, 75 degree field of view, and billboard sprites sorted back to front with a per-column depth buffer.
+- Everything is printed in one fixed palette of 24 inks with a 4x4 ordered dither between neighbouring inks. Coworkers and pickups have dark outlines so they read at any distance.
+- Each floor has its own light: dusk gold, server-room teal, meeting-room rose, blackout violet, lobby gold.
+- **The building is alive.** Coworkers who stay out of it peek over cubicle walls. They cheer while the combo is 3 or more and duck when something explodes.
+- **The show is outside.** Outer walls have windows onto the city. The sky darkens with the clock and the stadium's searchlights get closer on every floor down. Floor 13 has no windows.
+- Wall clocks show the real game time. The keycard and the open exit stand in a beam of light.
 - Textures, sprites and sound are generated in code (no assets), so both versions stay self-contained.
-- Internal resolution 320 pixels wide, scaled up to the window.
 
 ## Levels
 

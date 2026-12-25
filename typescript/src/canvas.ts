@@ -23,7 +23,7 @@ export const offscreenCanvas = Effect.fn("GameCanvas.offscreen")(function* (
   height: number,
 ) {
   const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext("2d");
+  const context = canvas.getContext("2d", { willReadFrequently: true });
 
   if (context === null) {
     return yield* no2d();

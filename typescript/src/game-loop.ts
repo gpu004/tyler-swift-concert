@@ -22,8 +22,8 @@ export const runGameLoop = Effect.fn("GameLoop.run")(function* () {
     const input = yield* controls.poll();
     update(game, input, Math.min(MAX_FRAME_SECONDS, (now - previous) / 1000));
 
-    for (const cue of game.sounds) {
-      yield* audio.play(cue);
+    for (const sound of game.sounds) {
+      yield* audio.play(sound, game);
     }
 
     game.sounds.length = 0;
