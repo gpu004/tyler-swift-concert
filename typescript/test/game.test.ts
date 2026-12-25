@@ -5,12 +5,11 @@ import {
   createGame,
   emptyInput,
   formatClock,
-  type Game,
-  type Input,
   isSolid,
   ratingFor,
   update,
 } from "../src/game";
+import type { Game, Input } from "../src/game";
 import { LEVEL_SOURCES, LEVELS, parseLevel } from "../src/levels";
 
 const playing = (level = 0): Game => {
@@ -53,23 +52,24 @@ describe("levels", () => {
       const symbols = source.rows.join("");
       expect(level.tiles).toHaveLength(LEVEL_SIZE);
       expect(level.tiles.every((row) => row.length === LEVEL_SIZE)).toBe(true);
-      expect([...symbols].filter((symbol) => symbol === "P")).toHaveLength(1);
-      expect([...symbols].filter((symbol) => symbol === "E")).toHaveLength(1);
+      expect(symbols.match(/P/gu)).toHaveLength(1);
+      expect(symbols.match(/E/gu)).toHaveLength(1);
       expect(level.pickups.some((pickup) => pickup.kind === "keycard")).toBe(true);
 
-      for (const [y, row] of level.tiles.entries()) {
-        for (const [x, tile] of row.entries()) {
-          if (x === 0 || y === 0 || x === LEVEL_SIZE - 1 || y === LEVEL_SIZE - 1) {
-            expect(tile).not.toBe("floor");
-            expect(tile).not.toBe("door");
-          }
-        }
-      }
+      const borderTiles = level.tiles.flatMap((row, y) =>
+        row.filter((_, x) => x === 0 || y === 0 || x === LEVEL_SIZE - 1 || y === LEVEL_SIZE - 1),
+      );
+
+      expect(borderTiles).toHaveLength(4 * (LEVEL_SIZE - 1));
+      expect(borderTiles).not.toContain("floor");
+      expect(borderTiles).not.toContain("door");
     }
   });
 
   it("rejects malformed rows", () => {
-    expect(() => parseLevel({ name: "bad", exitName: "exit", rows: ["###"] })).toThrow();
+    expect(() => parseLevel({ name: "bad", exitName: "exit", rows: ["###"] })).toThrow(
+      "bad: expected 24 rows, got 1",
+    );
   });
 
   it("puts the CEO only on the last level", () => {

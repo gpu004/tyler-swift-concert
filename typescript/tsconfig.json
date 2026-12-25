@@ -19,5 +19,5 @@
     "target": "ES2024",
     "types": ["vite/client"]
   },
-  "include": ["src", "test", "vite.config.ts"]
+  "include": ["src", "test", "oxlint.config.ts", "vite.config.ts"]
 }

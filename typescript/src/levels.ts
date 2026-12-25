@@ -15,20 +15,20 @@ export interface Spawn<Kind> {
 export interface Level {
   readonly name: string;
   readonly exitName: string;
-  readonly tiles: readonly (readonly Tile[])[];
+  readonly tiles: ReadonlyArray<ReadonlyArray<Tile>>;
   readonly playerX: number;
   readonly playerY: number;
-  readonly enemies: readonly Spawn<EnemyKind>[];
-  readonly pickups: readonly Spawn<PickupKind>[];
+  readonly enemies: ReadonlyArray<Spawn<EnemyKind>>;
+  readonly pickups: ReadonlyArray<Spawn<PickupKind>>;
 }
 
 export interface LevelSource {
   readonly name: string;
   readonly exitName: string;
-  readonly rows: readonly string[];
+  readonly rows: ReadonlyArray<string>;
 }
 
-export const LEVEL_SOURCES: readonly LevelSource[] = [
+export const LEVEL_SOURCES: ReadonlyArray<LevelSource> = [
   {
     name: "Floor 42: Open Plan",
     exitName: "elevator",
@@ -194,9 +194,9 @@ export const parseLevel = (source: LevelSource): Level => {
     throw new Error(`${source.name}: expected ${LEVEL_SIZE} rows, got ${source.rows.length}`);
   }
 
-  const tiles: Tile[][] = [];
-  const enemies: Spawn<EnemyKind>[] = [];
-  const pickups: Spawn<PickupKind>[] = [];
+  const tiles: Array<Array<Tile>> = [];
+  const enemies: Array<Spawn<EnemyKind>> = [];
+  const pickups: Array<Spawn<PickupKind>> = [];
   let playerX = -1;
   let playerY = -1;
 
@@ -205,9 +205,9 @@ export const parseLevel = (source: LevelSource): Level => {
       throw new Error(`${source.name}: row ${y} has ${row.length} columns`);
     }
 
-    const tileRow: Tile[] = [];
+    const tileRow: Array<Tile> = [];
 
-    for (const [x, symbol] of [...row].entries()) {
+    for (const [x, symbol] of Array.from(row).entries()) {
       if (!KNOWN_SYMBOLS.has(symbol)) {
         throw new Error(`${source.name}: unknown symbol "${symbol}" at ${x},${y}`);
       }
@@ -248,4 +248,4 @@ export const parseLevel = (source: LevelSource): Level => {
   };
 };
 
-export const LEVELS: readonly Level[] = LEVEL_SOURCES.map(parseLevel);
+export const LEVELS: ReadonlyArray<Level> = LEVEL_SOURCES.map(parseLevel);

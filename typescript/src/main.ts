@@ -32,9 +32,9 @@ const startMinutesFrom = (params: URLSearchParams): number => {
 };
 
 const canvasById = (id: string): HTMLCanvasElement => {
-  const element = document.getElementById(id);
+  const element = document.querySelector<HTMLCanvasElement>(`canvas#${id}`);
 
-  if (!(element instanceof HTMLCanvasElement)) {
+  if (element === null) {
     throw new Error(`Missing canvas #${id}`);
   }
 

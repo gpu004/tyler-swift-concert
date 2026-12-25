@@ -5,7 +5,8 @@ import {
   SCREEN_WIDTH,
   STATUS_BAR_TOP,
 } from "./config";
-import { formatClock, type Game, minutesLeft, ratingFor } from "./game";
+import { formatClock, minutesLeft, ratingFor } from "./game";
+import type { Game } from "./game";
 import { LEVELS } from "./levels";
 
 type Context = CanvasRenderingContext2D;

@@ -1,7 +1,10 @@
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import"],
-  "ignorePatterns": [
+import cloudflare from "@cloudflare/oxlint-config";
+import { defineConfig } from "oxlint";
+
+export default defineConfig({
+  extends: [cloudflare],
+  ignorePatterns: [
+    ...cloudflare.ignorePatterns,
     ".agent/**",
     ".agents/**",
     ".claude/**",
@@ -14,27 +17,26 @@
     ".roo/**",
     ".windsurf/**",
     "dist/**",
-    "tools/oxlint/anti-slop/**"
+    "tools/oxlint/anti-slop/**",
   ],
-  "jsPlugins": [
+  options: { ...cloudflare.options, denyWarnings: true },
+  plugins: ["typescript", "unicorn", "oxc", "import"],
+  jsPlugins: [
     {
-      "name": "anti-slop",
-      "specifier": "./tools/oxlint/anti-slop/index.ts"
+      name: "anti-slop",
+      specifier: "./tools/oxlint/anti-slop/index.ts",
     },
     {
-      "name": "project",
-      "specifier": "./tools/oxlint/project/index.ts"
-    }
+      name: "project",
+      specifier: "./tools/oxlint/project/index.ts",
+    },
   ],
-  "options": {
-    "denyWarnings": true
+  categories: {
+    correctness: "error",
+    suspicious: "error",
+    perf: "error",
   },
-  "categories": {
-    "correctness": "error",
-    "suspicious": "error",
-    "perf": "error"
-  },
-  "rules": {
+  rules: {
     "project/no-comments": "error",
     "import/no-nodejs-modules": "error",
     "eslint/no-console": "error",
@@ -61,10 +63,10 @@
     "anti-slop/no-unsafe-dictionary-type": "error",
     "anti-slop/no-widen-then-assert": "error",
     "anti-slop/require-readable-spacing": "error",
-    "anti-slop/require-safety-comment-for-type-assertion": "error"
+    "anti-slop/require-safety-comment-for-type-assertion": "error",
   },
-  "env": {
-    "browser": true,
-    "builtin": true
-  }
-}
+  env: {
+    browser: true,
+    builtin: true,
+  },
+});

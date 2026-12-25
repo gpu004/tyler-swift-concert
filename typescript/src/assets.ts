@@ -27,7 +27,7 @@ const seeded = (seed: number): (() => number) => {
   let state = seed >>> 0;
 
   return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
+    state = (state + 0x6d_2b_79_f5) >>> 0;
     let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
     mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
 
@@ -54,7 +54,7 @@ const noise = (
   context: OffscreenCanvasRenderingContext2D,
   random: () => number,
   count: number,
-  colors: readonly string[],
+  colors: ReadonlyArray<string>,
 ): void => {
   for (let index = 0; index < count; index += 1) {
     context.fillStyle = colors[Math.floor(random() * colors.length)] ?? "#000";
@@ -520,9 +520,9 @@ const paintMemo: Painter = (context) => {
   context.fillText("MEMO", 24, 22);
 };
 
-const ENEMY_KINDS: readonly EnemyKind[] = ["intern", "manager", "hr", "ceo"];
-const POSES: readonly EnemyPose[] = ["walk0", "walk1", "attack", "dead"];
-const PICKUP_KINDS: readonly PickupKind[] = ["coffee", "staples", "keycard", "bracelet"];
+const ENEMY_KINDS: ReadonlyArray<EnemyKind> = ["intern", "manager", "hr", "ceo"];
+const POSES: ReadonlyArray<EnemyPose> = ["walk0", "walk1", "attack", "dead"];
+const PICKUP_KINDS: ReadonlyArray<PickupKind> = ["coffee", "staples", "keycard", "bracelet"];
 
 export const createAssets = (): Assets => {
   const walls = new Map<WallTexture, Picture>([

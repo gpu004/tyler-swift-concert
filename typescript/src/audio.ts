@@ -8,7 +8,7 @@ interface Tone {
   readonly volume: number;
 }
 
-const TONES: Readonly<Record<SoundCue, readonly Tone[]>> = {
+const TONES: Readonly<Record<SoundCue, ReadonlyArray<Tone>>> = {
   stapler: [{ wave: "square", from: 900, to: 200, seconds: 0.08, volume: 0.12 }],
   keyboard: [{ wave: "triangle", from: 300, to: 120, seconds: 0.1, volume: 0.15 }],
   hit: [{ wave: "sawtooth", from: 400, to: 250, seconds: 0.08, volume: 0.1 }],

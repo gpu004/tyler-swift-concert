@@ -9,8 +9,8 @@ export interface Controls {
 
 const axis = (
   keys: ReadonlySet<string>,
-  positive: readonly string[],
-  negative: readonly string[],
+  positive: ReadonlyArray<string>,
+  negative: ReadonlyArray<string>,
 ): number =>
   (positive.some((key) => keys.has(key)) ? 1 : 0) - (negative.some((key) => keys.has(key)) ? 1 : 0);
 

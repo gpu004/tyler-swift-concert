@@ -1,6 +1,7 @@
 import type { Assets, Picture, SpriteName, WallTexture } from "./assets";
 import { FIELD_OF_VIEW, VIEW_HEIGHT, VIEW_WIDTH } from "./config";
-import { doorAt, type Enemy, type Game, tileAt } from "./game";
+import { doorAt, tileAt } from "./game";
+import type { Enemy, Game } from "./game";
 import type { Tile } from "./levels";
 
 const PROJECTION = VIEW_WIDTH / 2 / Math.tan(FIELD_OF_VIEW / 2);
@@ -190,8 +191,8 @@ const enemySprite = (enemy: Enemy): SpriteName => {
   return Math.floor(enemy.walkPhase) % 2 === 0 ? `${enemy.kind}-walk0` : `${enemy.kind}-walk1`;
 };
 
-const collectBillboards = (game: Game): Billboard[] => {
-  const billboards: Billboard[] = [];
+const collectBillboards = (game: Game): Array<Billboard> => {
+  const billboards: Array<Billboard> = [];
 
   for (const enemy of game.enemies) {
     billboards.push({

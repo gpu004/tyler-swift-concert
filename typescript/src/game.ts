@@ -33,7 +33,8 @@ import {
   STAPLES_AMMO,
   USE_RANGE,
 } from "./config";
-import { type EnemyKind, type Level, LEVELS, type PickupKind, type Tile } from "./levels";
+import { LEVELS } from "./levels";
+import type { EnemyKind, Level, PickupKind, Tile } from "./levels";
 
 export type Screen = "title" | "playing" | "paused" | "won" | "lost";
 
@@ -120,9 +121,9 @@ export interface Game {
   level: Level;
   doors: Map<number, Door>;
   player: Player;
-  enemies: Enemy[];
-  pickups: Pickup[];
-  memos: Memo[];
+  enemies: Array<Enemy>;
+  pickups: Array<Pickup>;
+  memos: Array<Memo>;
   minutes: number;
   kills: number;
   message: string;
@@ -130,7 +131,7 @@ export interface Game {
   lossReason: string;
   damageFlash: number;
   pickupFlash: number;
-  sounds: SoundCue[];
+  sounds: Array<SoundCue>;
 }
 
 export interface EnemyStats {
@@ -559,7 +560,7 @@ const completeLevel = (game: Game): void => {
   game.sounds.push("win");
 };
 
-const useAhead = (game: Game): void => {
+const interactAhead = (game: Game): void => {
   const { player } = game;
   const dirX = Math.cos(player.angle);
   const dirY = Math.sin(player.angle);
@@ -845,7 +846,7 @@ const updatePlayer = (game: Game, input: Input, dt: number): void => {
   }
 
   if (input.use) {
-    useAhead(game);
+    interactAhead(game);
   }
 
   if (input.fire && player.cooldown <= 0) {
