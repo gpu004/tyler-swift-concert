@@ -5,11 +5,11 @@ description: Playtest the browser game to find bugs. Use when asked to play the 
 
 # Playtest
 
-Run everything from `typescript/`. The loop covers the TypeScript version only; for each bug, read `cpp/src/game.cpp` for the same fault.
+Run everything from `typescript/`. The loop plays the TypeScript version. `bun run parity <driver>` checks that a native version plays the same; a bug here is in every version that matches, so look for it in `cpp/src/game.cpp` and `blood/game.blood` too.
 
 ## Loop
 
-1. **Sweep.** Run `bun run playtest`. Bots play every floor at 20, 60 and 144 fps, and random games look for broken rules. It exits 1 and prints a replay command for each broken rule. Done when every check has a result.
+1. **Sweep.** Run `bun run playtest`. Bots play every floor at 20, 60 and 144 fps, random games look for broken rules, and staged fights try every wall corner. "ok" means not seen, so stage the situation with `stage` when you suspect a rule that shows "ok". It exits 1 and prints a replay command for each broken rule. Done when every check has a result.
 2. **Replay.** Run each printed `bun run play ...` command, then read the report and open the screenshot. Done when each finding is sorted into a game bug, a bot mistake or a wrong check. Fix the last two in `playtest/`.
 3. **Play by hand.** Bots only see broken rules. Look for what a person would notice: unreadable text, sprites in the wrong place, missing feedback, confusing rooms, unfair fights. Done when you have looked at a screenshot of the title, pause, win and lose screens, each floor, a fight, a door opening, and the exit with and without the keycard.
 4. **Report.** Give each issue its replay command, what happened, and what `DESIGN.md` says should happen. Say when the spec is unclear.

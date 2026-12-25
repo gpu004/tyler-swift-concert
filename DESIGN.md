@@ -1,6 +1,6 @@
 # Game design: Escape the Office
 
-Both versions (`typescript/` and `cpp/`) implement this spec. Gameplay, numbers and maps must match.
+All three versions (`typescript/`, `cpp/` and `blood/`) implement this spec. Gameplay, numbers and maps must match.
 
 ## Premise
 
@@ -82,7 +82,7 @@ DOOM-style status bar along the bottom: health, staples, keycard icon when held,
 ## Rendering
 
 - Grid raycaster (DDA) with textured walls, flat floor and ceiling colours (carpet and ceiling tiles), distance shading, and billboard sprites sorted back to front with a per-column depth buffer.
-- Textures and sprites are generated in code (no image assets), so both versions stay self-contained.
+- Textures and sprites are generated in code (no image assets), so every version stays self-contained.
 - Internal resolution 320x200, scaled up to the window.
 
 ## Levels

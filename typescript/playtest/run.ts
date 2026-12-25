@@ -46,9 +46,11 @@ const runJobs = (jobs: ReadonlyArray<ReadonlyArray<string>>): Promise<ReadonlyAr
     }),
   );
 
-const results = await runJobs([...surveyJobs, ...botJobs]);
+const cornerJobs = LEVEL_NUMBERS.map((level) => ["corners", String(level)]);
+const results = await runJobs([...surveyJobs, ...cornerJobs, ...botJobs]);
 const surveyed = results.slice(0, surveyJobs.length);
-const played = results.slice(surveyJobs.length);
+const played = results.slice(surveyJobs.length + cornerJobs.length);
+const cornered = results.slice(surveyJobs.length, surveyJobs.length + cornerJobs.length);
 
 const shrinkJobs = Object.keys(CHECKS).flatMap((check) => {
   const seedIndex = surveyed.findIndex(({ evidence }) =>
@@ -75,7 +77,7 @@ let failures = 0;
 
 for (const [check, rule] of Object.entries(CHECKS)) {
   const inBotRuns = find(played, check);
-  const [found] = [...find(shrunk, check), ...inBotRuns];
+  const [found] = [...find(shrunk, check), ...find(cornered, check), ...inBotRuns];
 
   if (found === undefined) {
     print(`ok    ${check}`);

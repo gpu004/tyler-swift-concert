@@ -2,7 +2,8 @@ import { Database, HealthCheck, Verbosity, stateful, test } from "@hegeldev/hege
 import type { TestCase } from "@hegeldev/hegel";
 import { arrays, integers, sampledFrom } from "@hegeldev/hegel/generators";
 import { Result } from "effect";
-import { formatClock } from "../src/game";
+import { BODY_RADIUS } from "../src/config";
+import { canOccupy, formatClock } from "../src/game";
 import { BOT_STYLES } from "./bot";
 import type { BotStyle } from "./bot";
 import { isCheck } from "./checks";
@@ -16,6 +17,16 @@ import type { Player, SessionOptions } from "./session";
 const RUN_SECONDS = 400;
 const FUZZ_CASES = Number(Bun.env["FUZZ_CASES"] ?? "60");
 const FUZZ_STEPS = 12;
+const NEAR = 0.26;
+const FAR = 0.3;
+
+const TILE_CORNERS = [
+  [-1, -1],
+  [-1, 1],
+  [1, -1],
+  [1, 1],
+] as const;
+
 const SHRINK_SECONDS = 15;
 
 const execute = (player: Player, source: string): void => {
@@ -167,6 +178,44 @@ const shrink = (check: CheckName, seed: number): Evidence | null => {
   return smallest;
 };
 
+const stageCorners = (level: number): ReadonlyArray<Evidence> => {
+  const seen = new Map<string, Evidence>();
+  const { game: map } = createPlayer({ level, fps: 60 }).session;
+
+  for (const [y, row] of map.level.tiles.entries()) {
+    for (const [x, tile] of row.entries()) {
+      for (const [sideX, sideY] of tile === "floor" ? [] : TILE_CORNERS) {
+        const corner = { x: x + (sideX + 1) / 2, y: y + (sideY + 1) / 2 };
+        const player = { x: corner.x + sideX * NEAR, y: corner.y - sideY * FAR };
+        const enemy = { x: corner.x - sideX * FAR, y: corner.y + sideY * NEAR };
+
+        const isRoom =
+          canOccupy(map, player.x, player.y, BODY_RADIUS) &&
+          canOccupy(map, enemy.x, enemy.y, BODY_RADIUS);
+
+        for (const attack of isRoom ? ["melee", "keyboard"] : []) {
+          const places = [player.x, player.y, enemy.x, enemy.y].map((value) => value.toFixed(2));
+          const commands = ["hold start 1", `stage ${attack} ${places.join(" ")}`];
+          const options = { level, fps: 60 };
+          const run = createPlayer(options);
+
+          for (const command of commands) {
+            execute(run, command);
+          }
+
+          for (const finding of run.session.findings.values()) {
+            if (!seen.has(finding.check)) {
+              seen.set(finding.check, { finding, replay: replayLine(options, commands) });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return [...seen.values()];
+};
+
 const [kind = "", name = "", first = "1", second = "60"] = Bun.argv.slice(2);
 
 const runJob = (): JobResult => {
@@ -176,6 +225,10 @@ const runJob = (): JobResult => {
 
   if (kind === "survey") {
     return { evidence: survey(Number(name)), row: null, stalled: null };
+  }
+
+  if (kind === "corners") {
+    return { evidence: stageCorners(Number(name)), row: null, stalled: null };
   }
 
   if (kind === "shrink" && isCheck(name)) {

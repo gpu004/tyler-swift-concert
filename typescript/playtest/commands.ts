@@ -22,9 +22,19 @@ export const BUTTONS = {
 
 export type Button = keyof typeof BUTTONS;
 
+const STAGED_ATTACKS = ["melee", "keyboard"] as const;
+
+export type StagedAttack = (typeof STAGED_ATTACKS)[number];
+
 export type Command =
   | { readonly kind: "hold"; readonly buttons: ReadonlyArray<Button>; readonly frames: number }
   | { readonly kind: "bot"; readonly style: BotStyle; readonly frames: number }
+  | {
+      readonly kind: "stage";
+      readonly player: Point;
+      readonly enemy: Point;
+      readonly attack: StagedAttack;
+    }
   | { readonly kind: "goto"; readonly target: Point }
   | { readonly kind: "face"; readonly degrees: number };
 
@@ -39,8 +49,10 @@ export const COMMAND_HELP = [
   "bot <fighter|collector|rusher|gatecrasher> <frames>",
   "goto <column> <row>",
   "face <degrees>",
+  "stage <melee|keyboard> <player x> <player y> <enemy x> <enemy y>",
 ] as const;
 
+const STAGE_FRAMES = 2;
 const GOTO_FRAME_LIMIT = 1800;
 const FACE_FRAME_LIMIT = 240;
 
@@ -79,12 +91,43 @@ export const parseCommand = (source: string): Result.Result<Command, InvalidComm
             target: { x: Number(first) + 0.5, y: amount + 0.5 },
           })
         : invalid;
+    case "stage": {
+      const attack = STAGED_ATTACKS.find((name) => name === first);
+      const [playerX = Number.NaN, playerY = Number.NaN, enemyX = Number.NaN, enemyY = Number.NaN] =
+        source.trim().split(/\s+/u).slice(2).map(Number);
+
+      return attack !== undefined && [playerX, playerY, enemyX, enemyY].every(Number.isFinite)
+        ? Result.succeed({
+            kind: "stage",
+            player: { x: playerX, y: playerY },
+            enemy: { x: enemyX, y: enemyY },
+            attack,
+          })
+        : invalid;
+    }
     case "face":
       return first !== "" && Number.isFinite(Number(first))
         ? Result.succeed({ kind: "face", degrees: Number(first) })
         : invalid;
     default:
       return invalid;
+  }
+};
+
+const stage = (game: Game, player: Point, enemy: Point, attack: StagedAttack): void => {
+  const intern = game.enemies.find(({ kind }) => kind === "intern");
+
+  if (intern === undefined) {
+    return;
+  }
+
+  const angle = Math.atan2(enemy.y - player.y, enemy.x - player.x);
+  Object.assign(intern, { ...enemy, awake: false, meleeCooldown: 0 });
+  Object.assign(game.player, { ...player, angle, cooldown: 0 });
+  game.enemies = [intern];
+
+  if (attack === "keyboard") {
+    game.player.staples = 0;
   }
 };
 
@@ -111,6 +154,23 @@ export const nextInput = (
       const isOver = game.screen === "won" || game.screen === "lost";
 
       return elapsed < command.frames && !isOver ? decide(game, command.style, dt) : null;
+    }
+    case "stage": {
+      if (elapsed >= STAGE_FRAMES || game.screen !== "playing") {
+        return null;
+      }
+
+      if (elapsed === 0) {
+        stage(game, command.player, command.enemy, command.attack);
+
+        return emptyInput();
+      }
+
+      for (const enemy of game.enemies) {
+        enemy.awake = command.attack === "melee";
+      }
+
+      return { ...emptyInput(), fire: command.attack === "keyboard" };
     }
     case "goto": {
       const isStopped = game.screen !== "playing" || distanceTo(game, command.target) < 0.2;
