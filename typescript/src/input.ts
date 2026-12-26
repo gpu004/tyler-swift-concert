@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Schema } from "effect";
 import { GameAudio } from "./audio";
 import { GameCanvas } from "./canvas";
-import type { Input } from "./game";
+import type { Cheat, Input } from "./state";
 
 const MOUSE_SENSITIVITY = 0.0025;
 
@@ -16,6 +16,15 @@ export interface Interface {
 }
 
 export class Controls extends Context.Service<Controls, Interface>()("Controls.Service") {}
+
+const CHEATS: ReadonlyArray<{ readonly cheat: Cheat; readonly codes: string }> = [
+  { cheat: "retro", codes: "Digit1 Digit9 Digit8 Digit9" },
+  {
+    cheat: "party",
+    codes:
+      "ArrowUp ArrowUp ArrowDown ArrowDown ArrowLeft ArrowRight ArrowLeft ArrowRight KeyB KeyA",
+  },
+];
 
 const axis = (
   keys: ReadonlySet<string>,
@@ -44,7 +53,10 @@ export const controlsLayer = Layer.effect(
     let mouseX = 0;
     let mouseDown = false;
     let clicked = false;
+    let rightDown = false;
     let lostLock = false;
+    let typed: Array<string> = [];
+    let cheat: Cheat | null = null;
 
     const unlockAudio = audio
       .resume()
@@ -68,12 +80,15 @@ export const controlsLayer = Layer.effect(
       (event) => {
         if (!event.repeat) {
           pressed.add(event.code);
+          typed = [...typed, event.code].slice(-10);
+          const entered = typed.join(" ");
+          cheat = CHEATS.find(({ codes }) => entered.endsWith(codes))?.cheat ?? cheat;
         }
 
         held.add(event.code);
         runFork(unlockAudio);
 
-        if (event.code === "Space" || event.code.startsWith("Arrow")) {
+        if (event.code === "Space" || event.code === "KeyQ" || event.code.startsWith("Arrow")) {
           event.preventDefault();
         }
       },
@@ -93,6 +108,7 @@ export const controlsLayer = Layer.effect(
       () => {
         held.clear();
         mouseDown = false;
+        rightDown = false;
       },
       { signal },
     );
@@ -111,7 +127,17 @@ export const controlsLayer = Layer.effect(
         if (event.button === 0) {
           mouseDown = true;
           clicked = true;
+        } else if (event.button === 2) {
+          rightDown = true;
         }
+      },
+      { signal },
+    );
+
+    canvas.addEventListener(
+      "contextmenu",
+      (event) => {
+        event.preventDefault();
       },
       { signal },
     );
@@ -121,6 +147,8 @@ export const controlsLayer = Layer.effect(
       (event) => {
         if (event.button === 0) {
           mouseDown = false;
+        } else if (event.button === 2) {
+          rightDown = false;
         }
       },
       { signal },
@@ -142,6 +170,7 @@ export const controlsLayer = Layer.effect(
         if (document.pointerLockElement !== canvas) {
           lostLock = true;
           mouseDown = false;
+          rightDown = false;
         }
       },
       { signal },
@@ -153,9 +182,11 @@ export const controlsLayer = Layer.effect(
         strafe: axis(held, ["KeyD"], ["KeyA"]),
         turn: axis(held, ["ArrowRight"], ["ArrowLeft"]),
         mouseTurn: mouseX * MOUSE_SENSITIVITY,
-        run: held.has("ShiftLeft") || held.has("ShiftRight"),
         fire: held.has("Space") || pressed.has("Space") || mouseDown || clicked,
-        use: pressed.has("KeyE"),
+        confetti: rightDown || held.has("KeyF"),
+        dash: pressed.has("ShiftLeft") || pressed.has("ShiftRight"),
+        encore: pressed.has("KeyE") || pressed.has("KeyQ"),
+        cheat,
         start: pressed.has("Enter") || pressed.has("NumpadEnter"),
         pause: pressed.has("Escape") || pressed.has("KeyP") || lostLock,
       };
@@ -164,6 +195,7 @@ export const controlsLayer = Layer.effect(
       clicked = false;
       mouseX = 0;
       lostLock = false;
+      cheat = null;
 
       return input;
     };

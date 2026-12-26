@@ -1,39 +1,75 @@
 import { Context, Effect, Layer, Option, Ref, Schema } from "effect";
-import type { SoundCue } from "./game";
+import { CLOCK_WARNING_MINUTES } from "./config";
+import { CENTERED, playCue } from "./cues";
+import type { Placement } from "./cues";
+import { createDesk } from "./desk";
+import type { Desk } from "./desk";
+import { minutesLeft } from "./game";
+import { playStep, STEP_SECONDS } from "./music";
+import type { Intensity } from "./music";
+import type { Game, Sound, SoundCue } from "./state";
+import { hasLineOfSight } from "./world";
 
-interface Tone {
-  readonly wave: OscillatorType;
-  readonly from: number;
-  readonly to: number;
-  readonly seconds: number;
-  readonly volume: number;
-}
+const LOOKAHEAD_SECONDS = 0.12;
+const REPEAT_GAP = 0.03;
+const BUSY_WINDOW = 0.12;
+const BUSY_SOUNDS = 9;
+const HEARTBEAT_STEPS = 8;
+const HURRY_MINUTES = 40;
 
-const TONES: Readonly<Record<SoundCue, ReadonlyArray<Tone>>> = {
-  stapler: [{ wave: "square", from: 900, to: 200, seconds: 0.08, volume: 0.12 }],
-  keyboard: [{ wave: "triangle", from: 300, to: 120, seconds: 0.1, volume: 0.15 }],
-  hit: [{ wave: "sawtooth", from: 400, to: 250, seconds: 0.08, volume: 0.1 }],
-  enemyDown: [
-    { wave: "sawtooth", from: 500, to: 80, seconds: 0.35, volume: 0.12 },
-    { wave: "square", from: 250, to: 60, seconds: 0.35, volume: 0.06 },
-  ],
-  hurt: [{ wave: "sawtooth", from: 180, to: 90, seconds: 0.2, volume: 0.16 }],
-  pickup: [
-    { wave: "square", from: 660, to: 660, seconds: 0.07, volume: 0.08 },
-    { wave: "square", from: 990, to: 990, seconds: 0.12, volume: 0.08 },
-  ],
-  door: [{ wave: "triangle", from: 120, to: 220, seconds: 0.45, volume: 0.12 }],
-  denied: [{ wave: "square", from: 160, to: 150, seconds: 0.25, volume: 0.1 }],
-  memo: [{ wave: "triangle", from: 1200, to: 500, seconds: 0.15, volume: 0.06 }],
-  level: [
-    { wave: "square", from: 523, to: 523, seconds: 0.15, volume: 0.08 },
-    { wave: "square", from: 784, to: 784, seconds: 0.3, volume: 0.08 },
-  ],
-  win: [
-    { wave: "square", from: 523, to: 1046, seconds: 0.9, volume: 0.09 },
-    { wave: "triangle", from: 659, to: 1318, seconds: 0.9, volume: 0.09 },
-  ],
-  lose: [{ wave: "sawtooth", from: 300, to: 60, seconds: 1, volume: 0.12 }],
+const MINOR_CUES: ReadonlySet<SoundCue> = new Set([
+  "hit",
+  "bark",
+  "memo",
+  "door",
+  "dizzy",
+  "thud",
+  "pickup",
+]);
+
+const placementOf = (game: Game, { at }: Sound): Placement => {
+  if (at === null) {
+    return CENTERED;
+  }
+
+  const { player } = game;
+  const offsetX = at.x - player.x;
+  const offsetY = at.y - player.y;
+  const distance = Math.hypot(offsetX, offsetY);
+  const side =
+    (-offsetX * Math.sin(player.angle) + offsetY * Math.cos(player.angle)) / (distance + 1);
+
+  return {
+    pan: Math.max(-0.85, Math.min(0.85, side)),
+    level: 1 / (1 + Math.max(0, distance - 1.5) * 0.16),
+    muffled: distance > 0.5 && !hasLineOfSight(game, player, at),
+  };
+};
+
+const intensityOf = (game: Game): Intensity => {
+  if (game.screen === "won") {
+    return 3;
+  }
+
+  if (game.screen !== "playing") {
+    return 0;
+  }
+
+  if (game.encoreTimer > 0 || game.party || minutesLeft(game) < CLOCK_WARNING_MINUTES) {
+    return 3;
+  }
+
+  const busy = game.combo >= 3 || game.elevatorCalled || game.level.exitName !== "elevator";
+
+  return busy || minutesLeft(game) < HURRY_MINUTES ? 2 : 1;
+};
+
+const brightnessOf = (game: Game): number => {
+  if (game.screen === "lost" || game.screen === "paused") {
+    return 500;
+  }
+
+  return intensityOf(game) === 1 ? 4200 : 11_000;
 };
 
 export class AudioUnavailable extends Schema.TaggedError<AudioUnavailable>()(
@@ -45,40 +81,38 @@ export class AudioUnavailable extends Schema.TaggedError<AudioUnavailable>()(
 
 export interface Interface {
   readonly resume: () => Effect.Effect<void, AudioUnavailable>;
-  readonly play: (cue: SoundCue) => Effect.Effect<void>;
+  readonly play: (sound: Sound, game: Game) => Effect.Effect<void>;
+  readonly score: (game: Game) => Effect.Effect<void>;
 }
 
 export class GameAudio extends Context.Service<GameAudio, Interface>()("GameAudio.Service") {}
 
-const schedule = (context: AudioContext, cue: SoundCue): void => {
-  const now = context.currentTime;
+interface Speaker {
+  readonly context: AudioContext;
+  readonly desk: Desk;
+}
 
-  for (const [index, tone] of TONES[cue].entries()) {
-    const start = now + index * 0.07;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = tone.wave;
-    oscillator.frequency.setValueAtTime(tone.from, start);
-    oscillator.frequency.exponentialRampToValueAtTime(tone.to, start + tone.seconds);
-    gain.gain.setValueAtTime(tone.volume, start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + tone.seconds);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.start(start);
-    oscillator.stop(start + tone.seconds);
-  }
+const createSpeaker = (): Speaker => {
+  const context = new AudioContext({ latencyHint: "interactive" });
+
+  return { context, desk: createDesk(context) };
 };
 
 export const audioLayer = Layer.effect(
   GameAudio,
   Effect.gen(function* () {
-    const opened = yield* Ref.make(Option.none<AudioContext>());
+    let step = 0;
+    let nextStepAt = 0;
+    let recent: Array<number> = [];
+    const lastPlayed = new Map<SoundCue, number>();
+    const opened = yield* Ref.make(Option.none<Speaker>());
 
     yield* Effect.addFinalizer(() =>
       Effect.flatMap(
         Ref.get(opened),
         Option.match({
           onNone: () => Effect.void,
-          onSome: (context) => Effect.promise(() => context.close()),
+          onSome: ({ context }) => Effect.promise(() => context.close()),
         }),
       ),
     );
@@ -90,18 +124,18 @@ export const audioLayer = Layer.effect(
         return current.value;
       }
 
-      const context = yield* Effect.try({
-        try: () => new AudioContext(),
+      const speaker = yield* Effect.try({
+        try: createSpeaker,
         catch: (cause) => new AudioUnavailable({ cause }),
       });
 
-      yield* Ref.set(opened, Option.some(context));
+      yield* Ref.set(opened, Option.some(speaker));
 
-      return context;
+      return speaker;
     });
 
     const resume = Effect.fn("GameAudio.resume")(function* () {
-      const context = yield* open;
+      const { context } = yield* open;
 
       if (context.state === "running") {
         return;
@@ -113,14 +147,64 @@ export const audioLayer = Layer.effect(
       });
     });
 
-    const play = Effect.fn("GameAudio.play")(function* (cue: SoundCue) {
+    const hasRoomFor = (cue: SoundCue, now: number): boolean => {
+      recent = recent.filter((time) => time > now - BUSY_WINDOW);
+      const repeated = (lastPlayed.get(cue) ?? Number.NEGATIVE_INFINITY) > now - REPEAT_GAP;
+
+      if (repeated || (recent.length >= BUSY_SOUNDS && MINOR_CUES.has(cue))) {
+        return false;
+      }
+
+      recent.push(now);
+      lastPlayed.set(cue, now);
+
+      return true;
+    };
+
+    const play = Effect.fn("GameAudio.play")(function* (sound: Sound, game: Game) {
       const current = yield* Ref.get(opened);
 
-      if (Option.isSome(current)) {
-        schedule(current.value, cue);
+      if (Option.isNone(current)) {
+        return;
+      }
+
+      const { desk } = current.value;
+      const now = desk.context.currentTime;
+
+      if (hasRoomFor(sound.cue, now)) {
+        playCue(desk, sound.cue, now, placementOf(game, sound));
       }
     });
 
-    return GameAudio.of({ resume, play });
+    const score = Effect.fn("GameAudio.score")(function* (game: Game) {
+      const current = yield* Ref.get(opened);
+
+      if (Option.isNone(current)) {
+        return;
+      }
+
+      const { desk } = current.value;
+      const now = desk.context.currentTime;
+      desk.tone.frequency.setTargetAtTime(brightnessOf(game), now, 0.15);
+
+      if (nextStepAt < now - 0.2) {
+        nextStepAt = now;
+      }
+
+      while (nextStepAt < now + LOOKAHEAD_SECONDS) {
+        const boss = game.level.exitName !== "elevator" && game.screen !== "won";
+        playStep(desk, step, nextStepAt, intensityOf(game), boss);
+        const failing = game.screen === "playing" && game.player.health <= 30;
+
+        if (failing && step % HEARTBEAT_STEPS === 0) {
+          playCue(desk, "heartbeat", nextStepAt, CENTERED);
+        }
+
+        nextStepAt += STEP_SECONDS;
+        step += 1;
+      }
+    });
+
+    return GameAudio.of({ resume, play, score });
   }),
 );

@@ -2,14 +2,17 @@ import { test as checkProperty } from "@hegeldev/hegel";
 import { booleans, floats, fromRegex, integers, oneOf, text } from "@hegeldev/hegel/generators";
 import { describe, expect, it } from "@effect/vitest";
 import { CLOCK_START_MINUTES, CONCERT_START_MINUTES, MAX_FRAME_SECONDS } from "../src/config";
-import { createGame, emptyInput, formatClock, tileAt, update } from "../src/game";
-import type { Game } from "../src/game";
+import { createGame, formatClock, update } from "../src/game";
 import { parseLaunchOptions } from "../src/launch-options";
 import { LEVELS } from "../src/levels";
+import { emptyInput } from "../src/state";
+import type { Game } from "../src/state";
+import { tileAt } from "../src/world";
 
 const startGame = (level: number, minutes?: number): Game => {
   const game = createGame(level, minutes);
   update(game, { ...emptyInput(), start: true }, 0);
+  game.sounds.length = 0;
 
   return game;
 };
@@ -40,6 +43,7 @@ describe("leaving a floor", () => {
       const game = startGame(level);
       standAtExit(game);
       game.player.hasKeycard = true;
+      game.elevatorCalled = true;
       game.player.staples = tc.draw(integers({ minValue: 0, maxValue: 200 }));
       game.enemies = game.enemies.slice(0, 1);
 
@@ -52,13 +56,15 @@ describe("leaving a floor", () => {
 
       const { health, staples } = game.player;
       const dt = tc.draw(floats({ minValue: 0, maxValue: MAX_FRAME_SECONDS }));
-      const input = { ...emptyInput(), use: true, fire: tc.draw(booleans()) };
+      const input = { ...emptyInput(), dash: tc.draw(booleans()), fire: tc.draw(booleans()) };
       update(game, input, dt);
 
       const last = level === LEVELS.length - 1;
       expect(game.screen).toBe(last ? "won" : "playing");
       expect(game.levelIndex).toBe(last ? level : level + 1);
-      expect(game.sounds).toEqual([last ? "win" : "level"]);
+      expect(game.sounds.map(({ cue }) => cue)).toEqual(
+        last ? ["win"] : ["level", "banner", "phone"],
+      );
       expect(game.kills).toBe(0);
       expect(game.player.staples).toBe(staples);
       expect(game.player.health).toBe(health);

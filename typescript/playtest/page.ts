@@ -4,10 +4,10 @@ import { GameAudio } from "../src/audio";
 import { canvasLayer } from "../src/canvas";
 import { Display, displayLayer } from "../src/display";
 import { Frames } from "../src/frames";
-import type { Game, Input } from "../src/game";
 import { runGameLoop } from "../src/game-loop";
-import { controlsLayer } from "../src/input";
+import { Controls, controlsLayer } from "../src/input";
 import { launchOptionsLayer } from "../src/launch-options";
+import type { Game, Input } from "../src/state";
 import { createWatcher } from "./checks";
 import type { CheckName } from "./checks";
 import { nextInput, parseCommand } from "./commands";
@@ -25,7 +25,9 @@ declare global {
 const fps = Number(new URLSearchParams(window.location.search).get("fps") ?? "60");
 const findings = new Map<CheckName, FoundAt>();
 const watch = createWatcher();
-const held = new Set<string>();
+let planned: Input | null = null;
+let startedAt = 0;
+const work: Array<number> = [];
 let sounds: Array<string> = [];
 let frame = 0;
 let shown: Game | null = null;
@@ -51,7 +53,8 @@ const RecordedAudio = Layer.succeed(
   GameAudio,
   GameAudio.of({
     resume: () => Effect.void,
-    play: (cue) =>
+    score: () => Effect.void,
+    play: ({ cue }) =>
       Effect.sync(() => {
         sounds.push(`${cue}@${frame}`);
       }),
@@ -68,6 +71,7 @@ const WatchedDisplay = Layer.effect(
         display.present(game, view).pipe(
           Effect.tap(() =>
             Effect.sync(() => {
+              work.push(performance.now() - startedAt);
               shown = game;
               recordFindings(findings, watch(game, frameSeconds(frame, fps)), frame);
             }),
@@ -77,7 +81,26 @@ const WatchedDisplay = Layer.effect(
   }),
 ).pipe(Layer.provide(displayLayer.pipe(Layer.provide(assetsLayer))));
 
-const AppLayer = Layer.mergeAll(controlsLayer, WatchedDisplay).pipe(
+const PlannedControls = Layer.effect(
+  Controls,
+  Effect.gen(function* () {
+    const controls = yield* Controls;
+
+    return Controls.of({
+      isLocked: () => Effect.succeed(true),
+      poll: () =>
+        controls.poll().pipe(
+          Effect.map((input) => {
+            startedAt = performance.now();
+
+            return planned ?? input;
+          }),
+        ),
+    });
+  }),
+).pipe(Layer.provide(controlsLayer));
+
+const AppLayer = Layer.mergeAll(PlannedControls, WatchedDisplay).pipe(
   Layer.provide(canvasLayer("game")),
   Layer.provideMerge(Layer.mergeAll(RecordedAudio, SteppedFrames, launchOptionsLayer)),
 );
@@ -93,56 +116,6 @@ Effect.runFork(
     ),
   ),
 );
-
-const send = (type: "keydown" | "keyup", code: string): void => {
-  window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
-};
-
-const heldKeys = (input: Input): ReadonlySet<string> => {
-  const keys: ReadonlyArray<readonly [string, boolean]> = [
-    ["KeyW", input.forward > 0],
-    ["KeyS", input.forward < 0],
-    ["KeyD", input.strafe > 0],
-    ["KeyA", input.strafe < 0],
-    ["ArrowRight", input.turn > 0],
-    ["ArrowLeft", input.turn < 0],
-    ["ShiftLeft", input.run],
-    ["Space", input.fire],
-  ];
-
-  return new Set(keys.flatMap(([code, isDown]) => (isDown ? [code] : [])));
-};
-
-const pressKeys = (input: Input): void => {
-  const wanted = heldKeys(input);
-
-  for (const code of held) {
-    if (!wanted.has(code)) {
-      send("keyup", code);
-      held.delete(code);
-    }
-  }
-
-  for (const code of wanted) {
-    if (!held.has(code)) {
-      send("keydown", code);
-      held.add(code);
-    }
-  }
-
-  const taps: ReadonlyArray<readonly [string, boolean]> = [
-    ["KeyE", input.use],
-    ["Enter", input.start],
-    ["KeyP", input.pause],
-  ];
-
-  for (const [code, isTapped] of taps) {
-    if (isTapped) {
-      send("keydown", code);
-      send("keyup", code);
-    }
-  }
-};
 
 const advance = Effect.fn("Playtest.advance")(function* () {
   const next = Promise.withResolvers<void>();
@@ -168,16 +141,23 @@ const play = Effect.fn("Playtest.play")(function* (command: Command, game: Game)
       return;
     }
 
-    pressKeys(input);
+    planned = input;
     frame += 1;
     yield* advance();
   }
 });
 
+const percentile = (share: number): string => {
+  const sorted = work.toSorted((left, right) => left - right);
+
+  return (sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] ?? 0).toFixed(1);
+};
+
 const report = (game: Game): string =>
   [
     `frame ${frame}`,
     crash === null ? describeGame(game) : `CRASHED: ${crash}`,
+    `frame work: median ${percentile(0.5)} ms, p99 ${percentile(0.99)} ms over ${work.length} frames`,
     `sounds: ${sounds.slice(-12).join(" ") || "none"}`,
     ...[...findings.values()].map(
       (finding) => `FINDING ${finding.check} at frame ${finding.frame}: ${finding.detail}`,
@@ -197,6 +177,7 @@ window.playtest = async (sources) => {
   }
 
   sounds = [];
+  work.length = 0;
 
   const game = shown;
 

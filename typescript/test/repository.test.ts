@@ -11,7 +11,7 @@ const designLevels = [...design.matchAll(/^### Level \d+: (.+)\n+```text\n([^`]+
 
 describe("level parity", () => {
   it("finds the maps in DESIGN.md", () => {
-    expect(designLevels, "DESIGN.md needs '### Level N: name' and a text block").toHaveLength(3);
+    expect(designLevels, "DESIGN.md needs '### Level N: name' and a text block").toHaveLength(5);
   });
 
   it("matches DESIGN.md in typescript/src/levels.ts", () => {
