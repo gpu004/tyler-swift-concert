@@ -1,6 +1,7 @@
-import { castRay, formatClock, tileAt } from "../src/game";
-import type { Game } from "../src/game";
+import { formatClock, objectiveOf } from "../src/game";
 import type { Tile } from "../src/levels";
+import type { Game } from "../src/state";
+import { castRay, tileAt } from "../src/world";
 import { isVisible } from "./bot";
 import { bearingTo, distanceTo } from "./navigation";
 import type { Point } from "./navigation";
@@ -12,6 +13,7 @@ const TILE_SYMBOLS: Readonly<Record<Tile, string>> = {
   glass: "G",
   whiteboard: "W",
   door: "D",
+  secret: "S",
   exit: "E",
 };
 
@@ -45,6 +47,12 @@ const drawMap = (game: Game): string => {
     }
   }
 
+  for (const printer of game.printers) {
+    if (!printer.exploded) {
+      place(printer, "P");
+    }
+  }
+
   for (const enemy of game.enemies) {
     place(enemy, enemy.dead ? "x" : enemy.kind.charAt(0).toUpperCase());
   }
@@ -62,7 +70,7 @@ export const describeGame = (game: Game): string => {
     .filter((enemy) => !enemy.dead && (enemy.awake || isVisible(game, enemy)))
     .map(
       (enemy) =>
-        `  ${enemy.kind} ${enemy.health} hp ${where(game, enemy)}${isVisible(game, enemy) ? "" : ", hidden"}`,
+        `  ${enemy.kind} ${enemy.health} hp${enemy.dizzyTimer > 0 ? " dizzy" : ""} ${where(game, enemy)}${isVisible(game, enemy) ? "" : ", hidden"}`,
     );
 
   const ahead = castRay(game, player.x, player.y, player.angle, 24);
@@ -74,8 +82,9 @@ export const describeGame = (game: Game): string => {
   );
 
   return [
-    `screen ${game.screen} | level ${game.levelIndex + 1} | ${formatClock(game.minutes)} | health ${player.health} | staples ${player.staples} | keycard ${player.hasKeycard ? "yes" : "no"} | kills ${game.kills}`,
+    `screen ${game.screen} | level ${game.levelIndex + 1} | ${formatClock(game.minutes)} | health ${player.health} | staples ${player.staples} | shells ${player.confetti} | keycard ${player.hasKeycard ? "yes" : "no"} | kills ${game.kills} | launches ${game.launches} | combo ${game.combo}`,
     `player (${player.x.toFixed(2)}, ${player.y.toFixed(2)}) heading ${degrees(player.angle) % 360}, ${aheadTile} ${ahead.toFixed(1)} tiles ahead`,
+    `objective: ${objectiveOf(game).text}`,
     `message: ${game.messageTimer > 0 ? game.message : "none"}${game.lossReason === "" ? "" : ` | ${game.lossReason}`}`,
     `awake or visible enemies: ${enemies.length}`,
     ...enemies,

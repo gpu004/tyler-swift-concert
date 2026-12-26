@@ -1,116 +1,213 @@
 import {
+  ENCORE_FULL,
   KEYBOARD_RANGE,
+  PLAYER_MAX_CONFETTI,
   PLAYER_MAX_HEALTH,
   PLAYER_MAX_STAPLES,
-  STAPLER_RANGE,
+  SIGHT_RANGE,
 } from "../src/config";
-import { castRay, ENEMY_STATS, emptyInput, hasLineOfSight } from "../src/game";
-import type { Enemy, Game, Input, Pickup } from "../src/game";
+import { objectiveOf } from "../src/game";
 import type { PickupKind } from "../src/levels";
-import { bearingTo, cellOf, distanceTo, findPath, stepToward, turnBy } from "./navigation";
+import { emptyInput, ENEMY_STATS, inLaunchRange } from "../src/state";
+import type { Enemy, Game, Input, Pickup } from "../src/state";
+import { buildFlowField, hasLineOfSight, isSolid, tileKey } from "../src/world";
+import { bearingTo, distanceTo, headingTo, lookBy, moveAlong, stepToward } from "./navigation";
 import type { Point } from "./navigation";
 
-export const BOT_STYLES = ["fighter", "collector", "rusher", "gatecrasher"] as const;
+export const BOT_STYLES = [
+  "launcher",
+  "stapler",
+  "runner",
+  "brawler",
+  "camper",
+  "hugger",
+  "collector",
+  "pacifist",
+  "gatecrasher",
+] as const;
 
 export type BotStyle = (typeof BOT_STYLES)[number];
 
-const ENGAGE_RANGE = 10;
-const AIM_MARGIN = 0.03;
+export interface Skill {
+  readonly look: number;
+  readonly wobble: number;
+  readonly reaction: number;
+  readonly seed: number;
+}
+
+export const STEADY: Skill = { look: 9, wobble: 0, reaction: 0, seed: 0 };
+
+const DASH_REACH = 3;
+const CONFETTI_REACH = 5;
+const CROWD_REACH = 3.5;
+const CORNER_REACH = 5;
 
 export const isVisible = (game: Game, target: Point): boolean =>
-  hasLineOfSight(game, target.x, target.y, game.player.x, game.player.y);
+  hasLineOfSight(game, game.player, target);
 
-const nearestThreat = (game: Game): Enemy | undefined =>
+const noise = (seed: number, step: number): number => {
+  const value = Math.sin(seed * 127.1 + step * 311.7) * 43_758.5453;
+
+  return value - Math.floor(value);
+};
+
+const threatsTo = (game: Game): ReadonlyArray<Enemy> =>
   game.enemies
     .filter(
-      (enemy) => !enemy.dead && distanceTo(game, enemy) < ENGAGE_RANGE && isVisible(game, enemy),
+      (enemy) => !enemy.dead && distanceTo(game, enemy) < SIGHT_RANGE && isVisible(game, enemy),
     )
-    .toSorted((left, right) => distanceTo(game, left) - distanceTo(game, right))[0];
-
-const hasShot = (game: Game, enemy: Enemy): boolean => {
-  const { player } = game;
-  const angle = Math.atan2(enemy.y - player.y, enemy.x - player.x);
-  const distance = distanceTo(game, enemy);
-
-  return [-AIM_MARGIN, 0, AIM_MARGIN].every(
-    (offset) => castRay(game, player.x, player.y, angle + offset, STAPLER_RANGE) >= distance,
-  );
-};
-
-const fight = (game: Game, enemy: Enemy, dt: number): Input => {
-  const { player } = game;
-  const error = bearingTo(game, enemy);
-  const distance = distanceTo(game, enemy);
-  const width = Math.atan2(ENEMY_STATS[enemy.kind].hitRadius, distance) * 0.8;
-
-  const isArmed = player.staples > 0;
-  const turn = turnBy(error, dt);
-  const isInReach = isArmed || distance <= KEYBOARD_RANGE;
-
-  return {
-    ...emptyInput(),
-    turn,
-    forward: turn === 0 && (!isInReach || Math.abs(error) >= width) ? 1 : 0,
-    fire: turn === 0 && isInReach && Math.abs(error) < width,
-  };
-};
+    .toSorted((left, right) => distanceTo(game, left) - distanceTo(game, right));
 
 const isWanted = (game: Game, pickup: Pickup): boolean => {
-  if (pickup.taken) {
-    return false;
-  }
-
   const isUseful = {
     coffee: game.player.health < PLAYER_MAX_HEALTH,
     staples: game.player.staples < PLAYER_MAX_STAPLES,
+    confetti: game.player.confetti < PLAYER_MAX_CONFETTI,
     bracelet: true,
     keycard: false,
+    vinyl: false,
+    cat: true,
   } satisfies Record<PickupKind, boolean>;
 
-  return isUseful[pickup.kind];
+  return !pickup.taken && isUseful[pickup.kind];
 };
 
-const pathLength = (game: Game, target: Point): number =>
-  findPath(game, cellOf(target))?.length ?? Number.POSITIVE_INFINITY;
+const nearestExtra = (game: Game): Pickup | undefined => {
+  const field = buildFlowField(game, game.player, true);
+  const steps = (pickup: Pickup): number => field[tileKey(pickup.x, pickup.y)] ?? -1;
 
-const nearestExtra = (game: Game): Pickup | undefined =>
-  game.pickups
-    .filter((pickup) => isWanted(game, pickup) && findPath(game, cellOf(pickup)) !== null)
-    .toSorted((left, right) => pathLength(game, left) - pathLength(game, right))[0];
-
-export const exitCell = (game: Game): Point => {
-  const y = game.level.tiles.findIndex((row) => row.includes("exit"));
-  const x = game.level.tiles[y]?.indexOf("exit") ?? -1;
-
-  return { x, y };
+  return game.pickups
+    .filter((pickup) => isWanted(game, pickup) && steps(pickup) >= 0)
+    .toSorted((left, right) => steps(left) - steps(right))[0];
 };
 
-const objective = (game: Game, style: BotStyle): Point => {
+const nearestCorner = (game: Game): Point | undefined => {
+  const corners: Array<Point> = [];
+  const { x, y } = game.player;
+
+  for (let row = Math.floor(y) - CORNER_REACH; row <= y + CORNER_REACH; row += 1) {
+    for (let column = Math.floor(x) - CORNER_REACH; column <= x + CORNER_REACH; column += 1) {
+      const isCorner =
+        !isSolid(game, column, row) &&
+        isSolid(game, column - 1, row) !== isSolid(game, column + 1, row) &&
+        isSolid(game, column, row - 1) !== isSolid(game, column, row + 1);
+
+      const corner = { x: column + 0.5, y: row + 0.5 };
+
+      if (isCorner && isVisible(game, corner)) {
+        corners.push(corner);
+      }
+    }
+  }
+
+  return corners.toSorted((left, right) => distanceTo(game, left) - distanceTo(game, right))[0];
+};
+
+const goalOf = (game: Game, style: BotStyle, threat: Enemy | undefined): Point => {
   if (style === "gatecrasher") {
-    return exitCell(game);
+    return game.level.exit;
   }
 
-  const extra = style === "collector" ? nearestExtra(game) : undefined;
-
-  if (extra !== undefined) {
-    return extra;
+  if (threat !== undefined && style === "camper") {
+    return game.player;
   }
 
-  const keycard = game.pickups.find((pickup) => pickup.kind === "keycard" && !pickup.taken);
+  if (threat !== undefined && style === "hugger") {
+    return nearestCorner(game) ?? game.player;
+  }
 
-  return keycard ?? exitCell(game);
+  const extra = style === "collector" && !game.elevatorCalled ? nearestExtra(game) : undefined;
+
+  return extra ?? objectiveOf(game).target;
 };
 
-export const decide = (game: Game, style: BotStyle, dt: number): Input => {
+const chooseAttack = (
+  game: Game,
+  style: BotStyle,
+  threats: ReadonlyArray<Enemy>,
+  target: Enemy,
+): Partial<Input> => {
+  const { player } = game;
+  const distance = distanceTo(game, target);
+  const width = Math.atan2(ENEMY_STATS[target.kind].hitRadius, distance) * 0.8;
+  const error = Math.abs(bearingTo(game, target));
+  const isAimed = error < width;
+  const isArmed = player.staples > 0 || distance <= KEYBOARD_RANGE;
+
+  if (style === "stapler" || style === "camper" || style === "hugger") {
+    return { fire: isAimed && isArmed };
+  }
+
+  const canDash = player.dashCooldown <= 0 && distance < DASH_REACH && error < 0.3;
+
+  if (style === "brawler") {
+    return { dash: canDash, fire: isAimed && player.staples === 0 };
+  }
+
+  const isCrowded = threats.filter((enemy) => distanceTo(game, enemy) < CROWD_REACH).length >= 3;
+  const isLoaded = player.confetti > 0 && player.confettiCooldown <= 0 && isAimed;
+  const isReady = inLaunchRange(target);
+  const confetti = isLoaded && distance < CONFETTI_REACH && (isReady || isCrowded);
+
+  return {
+    encore: threats.length >= 2 && game.encoreMeter >= ENCORE_FULL,
+    dash: isReady && canDash,
+    confetti: confetti && !(isReady && canDash),
+    fire: isAimed && isArmed && (!isReady || target.kind === "ceo" || distance > DASH_REACH + 2),
+  };
+};
+
+const headingFor = (game: Game, style: BotStyle, target: Enemy, goal: Point): Point => {
+  const distance = Math.max(0.01, distanceTo(game, target));
+  const toward = {
+    x: (target.x - game.player.x) / distance,
+    y: (target.y - game.player.y) / distance,
+  };
+
+  if (style === "brawler" && distance > 1) {
+    return headingTo(game, target);
+  }
+
+  if (target.kind === "ceo" && style !== "camper" && style !== "hugger") {
+    const side = Math.sin(game.time * 0.8) > 0 ? 1 : -1;
+    const pull = distance > 5 ? 0.6 : -0.3;
+
+    return { x: -toward.y * side + toward.x * pull, y: toward.x * side + toward.y * pull };
+  }
+
+  return headingTo(game, goal);
+};
+
+const isPeaceful = (style: BotStyle): boolean =>
+  style === "runner" || style === "pacifist" || style === "gatecrasher";
+
+export const decide = (game: Game, style: BotStyle, dt: number, skill = STEADY): Input => {
   if (game.screen !== "playing") {
     return { ...emptyInput(), start: true };
   }
 
-  const threat = style === "rusher" || style === "gatecrasher" ? undefined : nearestThreat(game);
+  const { player } = game;
+  const threats = isPeaceful(style) ? [] : threatsTo(game);
+  const [target] = threats;
+  const goal = goalOf(game, style, target);
 
-  if (threat === undefined) {
-    return stepToward(game, objective(game, style), dt);
+  if (target === undefined) {
+    const sway = (noise(skill.seed + 3, Math.floor(game.time * 3)) - 0.5) * skill.wobble;
+    const input = stepToward(game, goal, dt, sway);
+
+    return { ...input, dash: style === "runner" && Math.abs(input.mouseTurn) < 0.02 };
   }
 
-  return hasShot(game, threat) ? fight(game, threat, dt) : stepToward(game, threat, dt);
+  const beat = Math.floor(game.time * 4);
+  const drift = (noise(skill.seed, beat) - 0.5) * skill.wobble;
+  const mouseTurn = lookBy(bearingTo(game, target) + drift, dt, skill.look);
+  const hesitates = noise(skill.seed + 7, Math.floor(game.time * 2)) < skill.reaction;
+  const attack = hesitates ? {} : chooseAttack(game, style, threats, target);
+  const input = { ...emptyInput(), mouseTurn, ...attack };
+
+  if (attack.dash === true) {
+    return { ...input, forward: 1 };
+  }
+
+  return moveAlong(input, player.angle + mouseTurn, headingFor(game, style, target, goal));
 };

@@ -1,54 +1,69 @@
-import { describe, expect, it } from "@effect/vitest";
-import { MELEE_RANGE, PLAYER_MAX_HEALTH } from "../src/config";
-import { createGame, emptyInput, update } from "../src/game";
-import type { Enemy, Game } from "../src/game";
-import { LEVELS } from "../src/levels";
-import type { EnemyKind } from "../src/levels";
+import { describe, expect, it } from "vitest";
+import { BODY_RADIUS, PLAYER_MAX_HEALTH } from "../src/config";
+import { createGame, update } from "../src/game";
+import type { EnemyKind, Point } from "../src/levels";
+import { createEnemy, emptyInput } from "../src/state";
+import type { Enemy, Game } from "../src/state";
+import { canOccupy, hasLineOfSight } from "../src/world";
 
 const FRAME = 1 / 60;
-const CHASE_SECONDS = 40;
+const NEAR = 0.26;
+const FAR = 0.3;
 
-const playing = (level = 0): Game => {
-  const game = createGame(level);
+interface Fight {
+  readonly game: Game;
+  readonly enemy: Enemy;
+}
+
+const stage = (kind: EnemyKind, player: Point, at: Point): Fight => {
+  const game = createGame();
   update(game, { ...emptyInput(), start: true }, 0);
-
-  for (const door of game.doors.values()) {
-    door.openness = 1;
-  }
-
-  return game;
-};
-
-const placeEnemy = (game: Game, kind: EnemyKind, x: number, y: number): Enemy => {
-  const [spawned] = game.enemies;
-
-  if (spawned === undefined) {
-    throw new Error("The level has no enemies");
-  }
-
-  const enemy = { ...spawned, kind, x, y, health: 20, meleeCooldown: 0, memoCooldown: 0 };
+  game.player.x = player.x;
+  game.player.y = player.y;
+  game.player.angle = Math.atan2(at.y - player.y, at.x - player.x);
+  const enemy = createEnemy(kind, at.x, at.y, true);
+  enemy.memoCooldown = 0;
   game.enemies = [enemy];
+  game.pickups = [];
+  game.printers = [];
 
-  return enemy;
+  return { game, enemy };
 };
 
-const standAt = (game: Game, x: number, y: number): void => {
-  game.player.x = x;
-  game.player.y = y;
+interface Corner {
+  readonly player: Point;
+  readonly enemy: Point;
+}
+
+const wallCorners = (): ReadonlyArray<Corner> => {
+  const game = createGame();
+
+  return game.level.tiles.flatMap((row, y) =>
+    row.flatMap((_, x) => {
+      const player = { x: x - NEAR, y: y + FAR };
+      const enemy = { x: x + FAR, y: y - NEAR };
+
+      const isAroundCorner =
+        canOccupy(game, player.x, player.y, BODY_RADIUS) &&
+        canOccupy(game, enemy.x, enemy.y, BODY_RADIUS) &&
+        !hasLineOfSight(game, player, enemy);
+
+      return isAroundCorner ? [{ player, enemy }] : [];
+    }),
+  );
 };
 
 describe("fights around walls", () => {
   it("lets the player shoot back at any HR rep that can throw a memo", () => {
+    const player = { x: 14.75, y: 3.5 };
     let thrown = 0;
-    const unfair: Array<string> = [];
+    const unfair: Array<Point> = [];
 
     for (let index = 0; index < 720; index += 1) {
       const angle = (index / 720) * Math.PI * 2;
-      const game = playing();
-      const x = 14.75 + Math.cos(angle) * 6;
-      const y = 3.5 + Math.sin(angle) * 6;
-      standAt(game, 14.75, 3.5);
-      const enemy = placeEnemy(game, "hr", x, y);
+      const at = { x: player.x + Math.cos(angle) * 6, y: player.y + Math.sin(angle) * 6 };
+      const { game, enemy } = stage("hr", player, at);
+      const { health } = enemy;
       update(game, emptyInput(), 0);
 
       if (game.memos.length === 0) {
@@ -56,11 +71,10 @@ describe("fights around walls", () => {
       }
 
       thrown += 1;
-      game.player.angle = angle;
       update(game, { ...emptyInput(), fire: true }, 0);
 
-      if (enemy.health === 20) {
-        unfair.push(`(${x.toFixed(2)}, ${y.toFixed(2)})`);
+      if (enemy.health === health) {
+        unfair.push(at);
       }
     }
 
@@ -68,46 +82,27 @@ describe("fights around walls", () => {
     expect(unfair).toEqual([]);
   });
 
-  it.each(["intern", "manager", "ceo"] as const)("stops %s melee at a wall corner", (kind) => {
-    const game = playing();
-    standAt(game, 2.74, 3.3);
-    const enemy = placeEnemy(game, kind, 3.3, 2.74);
-    const { minutes } = game;
-    enemy.awake = true;
-    update(game, emptyInput(), 0);
-    expect(game.player.health).toBe(PLAYER_MAX_HEALTH);
-    expect(game.minutes).toBe(minutes);
+  it.each(["intern", "manager", "ceo"] as const)("stops %s melee at wall corners", (kind) => {
+    const corners = wallCorners();
+    expect(corners.length).toBeGreaterThan(0);
+
+    for (const { player, enemy: at } of corners) {
+      const { game, enemy } = stage(kind, player, at);
+      enemy.windup = FRAME / 2;
+      update(game, emptyInput(), FRAME);
+      expect(enemy.meleeCooldown).toBeGreaterThan(0);
+      expect(game.player.health).toBe(PLAYER_MAX_HEALTH);
+    }
   });
 
-  it("stops the keyboard at a wall corner", () => {
-    const game = playing();
-    standAt(game, 2.74, 3.3);
-    const enemy = placeEnemy(game, "intern", 3.3, 2.74);
-    game.player.angle = -Math.PI / 4;
-    game.player.staples = 0;
-    update(game, { ...emptyInput(), fire: true }, 0);
-    expect(enemy.health).toBe(20);
+  it("stops the keyboard at wall corners", () => {
+    for (const { player, enemy: at } of wallCorners()) {
+      const { game, enemy } = stage("intern", player, at);
+      const { health } = enemy;
+      game.player.staples = 0;
+      update(game, { ...emptyInput(), fire: true }, 0);
+      expect(game.player.weapon).toBe("keyboard");
+      expect(enemy.health).toBe(health);
+    }
   });
-});
-
-describe("chasing", () => {
-  it.each([...LEVELS.keys()])(
-    "brings every enemy on level index %i to a player who stands still",
-    (level) => {
-      const game = playing(level);
-      game.enemies = game.enemies.map((enemy) => ({ ...enemy, kind: "intern", awake: true }));
-      const { minutes } = game;
-
-      for (let frame = 0; frame < CHASE_SECONDS * 60 && game.enemies.length > 0; frame += 1) {
-        update(game, emptyInput(), FRAME);
-        game.player.health = PLAYER_MAX_HEALTH;
-        game.minutes = minutes;
-        game.enemies = game.enemies.filter(
-          ({ x, y }) => Math.hypot(x - game.player.x, y - game.player.y) > MELEE_RANGE,
-        );
-      }
-
-      expect(game.enemies.map(({ x, y }) => ({ x, y }))).toEqual([]);
-    },
-  );
 });

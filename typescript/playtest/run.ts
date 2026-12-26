@@ -62,7 +62,7 @@ const shrinkJobs = Object.keys(CHECKS).flatMap((check) => {
 
 const shrunk = await runJobs(shrinkJobs);
 
-print("bot         level  fps  result  clock    health  staples  kills  seconds");
+print("bot         level  fps  result  clock    health  staples  kills  launches  seconds");
 
 for (const { row } of played) {
   print(row ?? "");

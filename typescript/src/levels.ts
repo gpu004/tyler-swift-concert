@@ -1,11 +1,26 @@
 import { Result, Schema } from "effect";
 import { LEVEL_SIZE } from "./config";
 
-export type Tile = "concrete" | "cubicle" | "glass" | "whiteboard" | "door" | "exit" | "floor";
+export type Tile =
+  | "concrete"
+  | "cubicle"
+  | "glass"
+  | "whiteboard"
+  | "door"
+  | "secret"
+  | "exit"
+  | "floor";
 
 export type EnemyKind = "intern" | "manager" | "hr" | "ceo";
 
-export type PickupKind = "coffee" | "staples" | "keycard" | "bracelet";
+export type PickupKind =
+  | "coffee"
+  | "staples"
+  | "confetti"
+  | "keycard"
+  | "bracelet"
+  | "vinyl"
+  | "cat";
 
 export interface Spawn<Kind> {
   readonly kind: Kind;
@@ -13,19 +28,29 @@ export interface Spawn<Kind> {
   readonly y: number;
 }
 
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface Level {
   readonly name: string;
   readonly exitName: string;
+  readonly dark: boolean;
   readonly tiles: ReadonlyArray<ReadonlyArray<Tile>>;
   readonly playerX: number;
   readonly playerY: number;
   readonly enemies: ReadonlyArray<Spawn<EnemyKind>>;
   readonly pickups: ReadonlyArray<Spawn<PickupKind>>;
+  readonly printers: ReadonlyArray<Point>;
+  readonly replyAll: ReadonlyArray<Point>;
+  readonly exit: Point;
 }
 
 export interface LevelSource {
   readonly name: string;
   readonly exitName: string;
+  readonly dark: boolean;
   readonly rows: ReadonlyArray<string>;
 }
 
@@ -33,90 +58,155 @@ export const LEVEL_SOURCES: ReadonlyArray<LevelSource> = [
   {
     name: "Floor 42: Open Plan",
     exitName: "elevator",
+    dark: false,
     rows: [
       "########################",
-      "#P.....C.....#.....c...#",
-      "#......C..i..#.........#",
-      "#..CCC.C.....D....m....#",
-      "#......CCCC..#.........#",
-      "#..s.........####D######",
+      "#P.....C.....#..x..c...#",
+      "#......C..i..#.i.....m.#",
+      "#..CCC.C..i..D.........#",
+      "#.i....CCCC..#...i..x..#",
+      "#..s.....i...####D######",
       "#CCCC..CCCC..#.........#",
-      "#......C.....#..i...s..#",
-      "#..i...C..c..#.........#",
+      "#......C..x..#..i...s..#",
+      "#..i.x.C..c..#....i....#",
       "#......C.....GGGGG..GGG#",
-      "###D####.....#.........#",
-      "#......#..m..#....h....#",
-      "#..c...#.....#.........#",
-      "#......D.....D.........#",
-      "#..f...#.....#....k....#",
+      "###D####..i..#.........#",
+      "#vS....#..m..#r...h...r#",
+      "##.c...#.....#...x.....#",
+      "#..a...D.....D...i.....#",
+      "#..f...#.i...#....k....#",
       "########.....#.........#",
       "#WWWW........####D######",
-      "#............#.........#",
-      "#..i....CC...#..m......#",
-      "#.......CC...#.........#",
-      "#..s....CC...D.....c...#",
-      "#............#.........#",
-      "#.....h......#.........E",
+      "#....x...i...#.........#",
+      "#..i....CC...#..m...x..#",
+      "#.......CC...#....i....#",
+      "#..s....CC...D..r..c...#",
+      "#....i.......#....a....#",
+      "#.....h......#....r....E",
+      "########################",
+    ],
+  },
+  {
+    name: "Floor 33: Server Room",
+    exitName: "elevator",
+    dark: false,
+    rows: [
+      "########################",
+      "#P....#...x....#.......#",
+      "#.....D...i....D..i..a.#",
+      "#..s..#..h...i.#.....i.#",
+      "###D###GGGDGGGG###D#####",
+      "#......................#",
+      "#.CC.CC.CC.CC.CC.CC.CC.#",
+      "#.CC.CC.CC.CC.CC.CC.CC.#",
+      "#...i......x......i....#",
+      "#.CC.CC.CC.CC.CC.CC.CC.#",
+      "#.CC.CC.CC.CC.CC.CC.CC.#",
+      "#....m...i....i...h....#",
+      "#.CC.CC.CC.CC.CC.CC.CC.#",
+      "#.CC.CC.CC.CC.CC.CC.CC.#",
+      "#.x....i....f...i...x..#",
+      "###D####D#######D####D##",
+      "#r..i..#...m.r.#.....r.#",
+      "#..a...#.c...i.#..h....#",
+      "#..x...D...s...D..i..c.#",
+      "#....k.#..i....#.......#",
+      "#r.....#.....r.#.r...m.#",
+      "########....x..D....####",
+      "#vS.i.....r....#......E#",
       "########################",
     ],
   },
   {
     name: "Floor 21: Meeting Rooms",
     exitName: "elevator",
+    dark: false,
     rows: [
       "########################",
-      "#P..#......h.....#.....#",
-      "#...D............D..s..#",
-      "#...#..CC....CC..#.....#",
+      "#P..#...i..h..i..#.x.Sv#",
+      "#...D............D..s.##",
+      "#...#..CC....CC..#...i.#",
       "##D##..CC.m..CC..###D###",
       "#......CC....CC..#.....#",
-      "#..c.............#..m..#",
+      "#.ic...i..x......#.im..#",
       "#WWWWWWWW..WWWWWW#.....#",
-      "#.....#......#...#.....#",
+      "#.....#......#...#..a..#",
       "#..i..D..s...D.h.D..c..#",
-      "#.....#......#...#.....#",
+      "#.a...#.i..i.#.x.#.....#",
       "###D###GGGGGG#####GGG###",
-      "#......................#",
-      "#..m.......f.......i...#",
-      "#......................#",
+      "#...i..............x...#",
+      "#..m.......f..h....i...#",
+      "#...i..x......i..m.....#",
       "#GGG####D#####D####GGGG#",
       "#......#.....#.....#...#",
-      "#..h...#..m..#..c..D...#",
-      "#......#.....#.....#.k.#",
-      "#..s...D.....#.....#...#",
+      "#..h.i.#..m..#..c..D...#",
+      "#..x...#..i..#.i...#.k.#",
+      "#..s...D..a..#..x..#...#",
       "#......#.....D..i..#...#",
       "####D###.....#.....##D##",
-      "#..............h......E#",
+      "#..r.....r..r..h.r....E#",
+      "########################",
+    ],
+  },
+  {
+    name: "Floor 13: This Floor Does Not Exist",
+    exitName: "elevator",
+    dark: true,
+    rows: [
+      "########################",
+      "#P...C....i...C....#..r#",
+      "#....C..CCCC..C.s..D.a.#",
+      "#.s..C..C..C..C....#..r#",
+      "#..CCC..C.hC..CCC..#####",
+      "#.......C..C.......i...#",
+      "#..i....CC.C..i........#",
+      "#CCCC..........CCCCCC..#",
+      "#...C..x...i...C....C..#",
+      "#...C......C...C.m.....#",
+      "#.c.D..CCCCCC..C..x.C..#",
+      "#...C..C....C..CCCCCC..#",
+      "#CCCC..C.n..C......i...#",
+      "#..i...C....D..i.......#",
+      "#......CCCCCC......CCCC#",
+      "#.x..........i..x..C..##",
+      "#....CCCC..CCCC....D.Sv#",
+      "#..h.C..i....mC..r.C..##",
+      "#....C.r..k...C....CCCC#",
+      "#....C....f...C..i.....#",
+      "#..i.CCCC..CCCC........#",
+      "#.......i..........x.r.#",
+      "#r....x.......h.......E#",
       "########################",
     ],
   },
   {
     name: "Lobby: The Corner Office",
     exitName: "revolving door",
+    dark: false,
     rows: [
       "########################",
-      "#P.......#.......#.....#",
+      "#P.......#.x...i.#..a..#",
       "#........D...i...D..c..#",
-      "#..s.....#.......#.....#",
+      "#..s..a..#..i....#.....#",
       "####D#####GGGDGGG###D###",
-      "#......................#",
-      "#..i..CC........CC..m..#",
-      "#.....CC...f....CC.....#",
-      "#......................#",
+      "#....i.........i.......#",
+      "#..i..CC...m....CC..m..#",
+      "#.....CC.x.f..x.CC..i..#",
+      "#..i...........i.......#",
       "#WWWWWWWWWW..WWWWWWWWWW#",
-      "#....#..............#..#",
+      "#....#..i........i..#..#",
       "#.h..D......h.......D.s#",
-      "#....#..............#..#",
+      "#.c..#..x...m.....x.#.a#",
       "###D##GGGG#DD#GGGG####D#",
-      "#......#........#......#",
-      "#..c...#...b....#...m..#",
-      "#......D........D......#",
-      "#..m...#........#..h...#",
-      "#......#...k....#......#",
+      "#......#r......r#......#",
+      "#..c.i.#...b....#...m..#",
+      "#..a...D........D..i...#",
+      "#..m...#........#..h.c.#",
+      "#.i....#r..s...r#.i....#",
       "####D#######D#######D###",
-      "#.......s......c.......#",
-      "#..i.......h.......i...#",
-      "#......................#",
+      "#.......s......c....x..#",
+      "##.i.......h.......i...#",
+      "#vSx..i.........i......#",
       "###########E############",
     ],
   },
@@ -134,6 +224,8 @@ const tileFor = (symbol: string): Tile => {
       return "whiteboard";
     case "D":
       return "door";
+    case "S":
+      return "secret";
     case "E":
       return "exit";
     default:
@@ -162,10 +254,16 @@ const pickupFor = (symbol: string): PickupKind | null => {
       return "coffee";
     case "s":
       return "staples";
+    case "a":
+      return "confetti";
     case "k":
       return "keycard";
     case "f":
       return "bracelet";
+    case "v":
+      return "vinyl";
+    case "n":
+      return "cat";
     default:
       return null;
   }
@@ -177,6 +275,7 @@ const KNOWN_SYMBOLS = new Set([
   "G",
   "W",
   "D",
+  "S",
   "E",
   ".",
   "P",
@@ -186,8 +285,13 @@ const KNOWN_SYMBOLS = new Set([
   "b",
   "c",
   "s",
+  "a",
   "k",
   "f",
+  "v",
+  "n",
+  "x",
+  "r",
 ]);
 
 export class InvalidLevel extends Schema.TaggedError<InvalidLevel>()("Levels.InvalidLevel", {
@@ -209,6 +313,9 @@ export const parseLevel = (source: LevelSource): Result.Result<Level, InvalidLev
     const tiles: Array<Array<Tile>> = [];
     const enemies: Array<Spawn<EnemyKind>> = [];
     const pickups: Array<Spawn<PickupKind>> = [];
+    const printers: Array<Point> = [];
+    const replyAll: Array<Point> = [];
+    let exit: Point | null = null;
     let playerX = -1;
     let playerY = -1;
 
@@ -243,9 +350,22 @@ export const parseLevel = (source: LevelSource): Result.Result<Level, InvalidLev
           pickups.push({ kind: pickup, x: x + 0.5, y: y + 0.5 });
         }
 
-        if (symbol === "P") {
-          playerX = x + 0.5;
-          playerY = y + 0.5;
+        switch (symbol) {
+          case "P":
+            playerX = x + 0.5;
+            playerY = y + 0.5;
+            break;
+          case "E":
+            exit = { x: x + 0.5, y: y + 0.5 };
+            break;
+          case "x":
+            printers.push({ x: x + 0.5, y: y + 0.5 });
+            break;
+          case "r":
+            replyAll.push({ x: x + 0.5, y: y + 0.5 });
+            break;
+          default:
+            break;
         }
       }
 
@@ -258,14 +378,22 @@ export const parseLevel = (source: LevelSource): Result.Result<Level, InvalidLev
       );
     }
 
+    if (exit === null) {
+      return yield* Result.fail(new InvalidLevel({ level: source.name, reason: `missing exit` }));
+    }
+
     return {
       name: source.name,
       exitName: source.exitName,
+      dark: source.dark,
       tiles,
       playerX,
       playerY,
       enemies,
       pickups,
+      printers,
+      replyAll,
+      exit,
     };
   });
 
