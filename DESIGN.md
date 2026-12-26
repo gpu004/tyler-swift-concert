@@ -33,7 +33,7 @@ Every rule should read in one glance: a dizzy coworker with a red LAUNCH tag is 
 | Attack | Behaviour |
 | --- | --- |
 | Stapler | Automatic hitscan. 1 staple, 10 damage, 0.14 s cooldown, range 16. |
-| Keyboard | Replaces the stapler at 0 staples. Hits everything within 1.6 tiles and 0.8 rad of the aim for 25 damage, 0.4 s cooldown, heavy knockback. |
+| Keyboard | Replaces the stapler at 0 staples. Hits everything in line of sight within 1.6 tiles and 0.8 rad of the aim for 25 damage, 0.4 s cooldown, heavy knockback. |
 | Confetti cannon | 8 hitscan pellets evenly spread over 0.36 rad, 10 damage each, range 9, 1 shell, 0.65 s cooldown, heavy knockback. |
 | Chair dash | 14 tiles/s for 0.2 s in the movement direction (forward if standing still), 0.9 s cooldown. A press is remembered for 0.15 s. No damage taken while dashing. Rams enemies within 0.8 tiles for 20 damage. |
 | Encore | Needs a full meter. For 6 s: no damage taken, no ammo used, cooldowns halved, 1.25x speed, combo does not expire. |
@@ -87,7 +87,7 @@ Maps are 24x24, row 0 at the top, x is the column, y is the row. The player and 
 
 ## Enemies
 
-Nobody looks up for the first 2 s on a floor. After that enemies wake up when they can see the player (clear line of sight within 12 tiles). Getting hurt wakes them at any time. Awake enemies chase, running straight at the player only when their whole body fits along the line, and following the shortest open path otherwise. They keep 0.6 tiles apart from each other; the one listed later yields, so two never jam in a doorway. They never block the player, so a crowd can't trap them. Melee needs a clear line of sight too.
+Nobody looks up for the first 2 s on a floor. After that enemies wake up when they can see the player (clear line of sight within 12 tiles). Getting hurt wakes them at any time. Awake enemies chase, running straight at the player only when their whole body fits along the line, and following the shortest open path otherwise. They keep 0.6 tiles apart from each other; the one listed later yields, so two never jam in a doorway. They never block the player, so a crowd can't trap them. Memos and melee need a clear line of sight too. A line of sight is clear only when it touches no solid tile, the same rule that stops staples, so an enemy that can hit the player can be shot back.
 
 | Tile | Enemy | Health | Speed (tiles/s) | Attack | Launch wins | Points | Drops |
 | --- | --- | --- | --- | --- | --- | --- | --- |
