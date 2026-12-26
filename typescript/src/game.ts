@@ -416,17 +416,31 @@ export const hasLineOfSight = (
   toY: number,
 ): boolean => {
   const distance = Math.hypot(toX - fromX, toY - fromY);
-  const steps = Math.ceil(distance / 0.1);
+  const angle = Math.atan2(toY - fromY, toX - fromX);
 
-  for (let step = 1; step < steps; step += 1) {
-    const t = step / steps;
+  return castRay(game, fromX, fromY, angle, distance) >= distance;
+};
 
-    if (isSolid(game, fromX + (toX - fromX) * t, fromY + (toY - fromY) * t)) {
-      return false;
-    }
-  }
+const canSeeEnemy = (game: Game, enemy: Enemy): boolean =>
+  hasLineOfSight(game, game.player.x, game.player.y, enemy.x, enemy.y);
 
-  return true;
+const hasClearPath = (game: Game, enemy: Enemy): boolean => {
+  const { player } = game;
+  const offsetX = player.x - enemy.x;
+  const offsetY = player.y - enemy.y;
+  const distance = Math.max(0.01, Math.hypot(offsetX, offsetY));
+  const sideX = (-offsetY / distance) * BODY_RADIUS;
+  const sideY = (offsetX / distance) * BODY_RADIUS;
+
+  return [-1, 1].every((side) =>
+    hasLineOfSight(
+      game,
+      enemy.x + sideX * side,
+      enemy.y + sideY * side,
+      player.x + sideX * side,
+      player.y + sideY * side,
+    ),
+  );
 };
 
 export const formatClock = (minutes: number): string => {
@@ -533,7 +547,7 @@ const swingKeyboard = (game: Game): void => {
     const bearing = Math.atan2(enemy.y - player.y, enemy.x - player.x) - player.angle;
     const facing = Math.abs(Math.atan2(Math.sin(bearing), Math.cos(bearing)));
 
-    if (distance <= targetDistance && facing < 0.7) {
+    if (distance <= targetDistance && facing < 0.7 && canSeeEnemy(game, enemy)) {
       target = enemy;
       targetDistance = distance;
     }
@@ -738,8 +752,7 @@ const updateEnemies = (game: Game, dt: number): void => {
     const offsetY = player.y - enemy.y;
     const distance = Math.hypot(offsetX, offsetY);
 
-    const sees =
-      distance < SIGHT_RANGE && hasLineOfSight(game, enemy.x, enemy.y, player.x, player.y);
+    const sees = distance < SIGHT_RANGE && canSeeEnemy(game, enemy);
 
     if (!enemy.awake) {
       enemy.awake = sees;
@@ -758,11 +771,11 @@ const updateEnemies = (game: Game, dt: number): void => {
     } else if (sees && stats.keepsDistance && distance < HR_PREFERRED_DISTANCE + 0.5) {
       moveX = 0;
       moveY = 0;
-    } else if (sees && distance > MELEE_RANGE * 0.8) {
-      moveX = offsetX / distance;
-      moveY = offsetY / distance;
-    } else if (!sees) {
-      [moveX, moveY] = flowDirection(field, enemy);
+    } else if (!sees || distance > MELEE_RANGE * 0.8) {
+      [moveX, moveY] =
+        sees && hasClearPath(game, enemy)
+          ? [offsetX / distance, offsetY / distance]
+          : flowDirection(field, enemy);
     }
 
     if (moveX !== 0 || moveY !== 0) {
@@ -770,7 +783,7 @@ const updateEnemies = (game: Game, dt: number): void => {
       enemy.walkPhase += dt * stats.speed * 2;
     }
 
-    if (stats.meleeDamage > 0 && distance <= MELEE_RANGE && enemy.meleeCooldown <= 0) {
+    if (stats.meleeDamage > 0 && sees && distance <= MELEE_RANGE && enemy.meleeCooldown <= 0) {
       enemy.meleeCooldown = stats.meleeCooldown;
       enemy.attackTimer = 0.3;
       hurtPlayer(game, stats.meleeDamage);

@@ -18,7 +18,7 @@ It is 6:30 PM on a Friday. You are stuck on floor 42 of Synergy Corp, and the Ta
 
 - 100 health (max 100), 50 staples (max 200), starts facing east.
 - Moves at 3.0 tiles/s (5.0 with Shift), turns at 2.5 rad/s with the keyboard. Collision radius 0.25 tiles.
-- Weapon: stapler. Hitscan, 1 staple per shot, 15 damage, 0.35 s cooldown, range 16 tiles. With 0 staples the player swings a keyboard: melee, range 1.0 tile, 8 damage, 0.5 s cooldown.
+- Weapon: stapler. Hitscan, 1 staple per shot, 15 damage, 0.35 s cooldown, range 16 tiles. With 0 staples the player swings a keyboard: melee, range 1.0 tile, 8 damage, 0.5 s cooldown. It needs a clear line of sight to the enemy.
 - Health 0: "You got pulled into a meeting. Game over."
 
 ## Controls
@@ -46,7 +46,7 @@ Maps are 24x24, row 0 at the top, x is the column, y is the row. The player and 
 
 ## Enemies
 
-Enemies wake up when they can see the player (clear line of sight within 12 tiles), then chase. They move only on floor tiles and through open doors, with the same 0.25 radius collision.
+Enemies wake up when they can see the player (clear line of sight within 12 tiles), then chase. A line of sight is clear only when it touches no solid tile, the same rule that stops staples, so an enemy that can see the player can be shot back. Memos and melee both need a clear line of sight. Enemies run straight at the player only when their whole body fits along the line, and follow the shortest open path otherwise. They move only on floor tiles and through open doors, with the same 0.25 radius collision.
 
 | Tile | Enemy | Health | Speed (tiles/s) | Attack |
 | --- | --- | --- | --- | --- |
