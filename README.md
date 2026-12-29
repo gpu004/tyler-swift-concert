@@ -40,7 +40,7 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-`bun run deploy` builds the site and the game and uploads both to Cloudflare Pages. It needs `typescript/` installed too, and a `wrangler login`. [ANALYTICS.md](site/ANALYTICS.md) covers visitor numbers.
+Every push to `main` that passes the checks builds the site and the game and deploys both to Cloudflare Pages. `bun run deploy` does the same by hand; it needs `typescript/` installed too, and a `wrangler login`. [ANALYTICS.md](site/ANALYTICS.md) covers visitor numbers.
 
 To refilm the clips after the game changes, open the harness with `bun run play "open 1"` in `typescript/`, record each floor from `site/` with `bun tools/film.ts <level> <seconds> <folder>/<level>.mkv <clock>`, then run `tools/clips.sh <folder>`. The shot times are in that script. `tools/art.ts` and `tools/fonts.py` export the art and fonts.
 
