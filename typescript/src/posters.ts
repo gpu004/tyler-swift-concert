@@ -99,7 +99,7 @@ const drawTally = (
   }
 };
 
-const drawConcert = (context: Context, now: number): void => {
+export const drawConcert = (context: Context, now: number): void => {
   const time = now / 1000;
   fill(context, PLUM, 0, 0, VIEW_WIDTH, VIEW_HEIGHT);
 

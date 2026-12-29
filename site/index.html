@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Escape the Office</title>
+    <meta
+      name="description"
+      content="A browser game. It's 6:30, you're on floor 42, and the Taylor Swift concert is at 8:00."
+    />
+    <meta name="theme-color" content="#1f2547" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Escape the Office" />
+    <meta
+      property="og:description"
+      content="It's 6:30, you're on floor 42, and the Taylor Swift concert is at 8:00."
+    />
+    <meta property="og:url" content="https://escape-the-office.pages.dev/" />
+    <meta property="og:image" content="https://escape-the-office.pages.dev/art/card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://escape-the-office.pages.dev/" />
+    <link rel="icon" type="image/png" href="/art/vinyl.png" />
+    <link rel="preload" href="/fonts/poster.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/memo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <nav aria-label="Site">
+      <button id="motion" type="button" aria-pressed="false">Pause video</button>
+      <a href="https://github.com/gpu004/tyler-swift-concert">GitHub</a>
+    </nav>
+
+    <main>
+      <header class="hero">
+        <video
+          data-clip
+          src="/clips/trailer.mp4"
+          poster="/clips/trailer.jpg"
+          muted
+          loop
+          playsinline
+          preload="auto"
+          aria-label="Gameplay from all five floors"
+        ></video>
+
+        <div class="poster paper">
+          <p class="presents">Synergy Corp presents - one night only</p>
+          <h1><span>Escape</span> <span>the</span> <span>Office</span></h1>
+          <img src="/art/launched.png" width="236" height="244" alt="A middle manager in mid-air" />
+          <p class="premise">It's 6:30. The Taylor Swift concert is at 8:00.</p>
+          <a class="ticket" href="/play/">Press Enter to play</a>
+          <p class="keyboard">It needs a keyboard, so play it on a computer.</p>
+        </div>
+      </header>
+
+      <section class="ride" aria-label="The five floors">
+        <div class="car">
+          <div class="panel" aria-hidden="true">
+            <p class="number">42</p>
+            <p class="clock paper">6:30 PM</p>
+          </div>
+
+          <article id="floor-42" data-number="42">
+            <div class="doorway">
+              <video
+                data-clip
+                data-src="/clips/42.mp4"
+                poster="/clips/42.jpg"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-label="Gameplay on floor 42"
+              ></video>
+            </div>
+            <div class="sign">
+              <h2>Open Plan</h2>
+              <p>One second is one minute on the clock. You have 90.</p>
+            </div>
+          </article>
+
+          <article id="floor-33" data-number="33">
+            <div class="doorway">
+              <video
+                data-clip
+                data-src="/clips/33.mp4"
+                poster="/clips/33.jpg"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-label="Gameplay on floor 33"
+              ></video>
+            </div>
+            <div class="sign">
+              <h2>Server Room</h2>
+              <p>
+                Staple a coworker until they're dizzy, then launch them. Launches turn the clock
+                back.
+              </p>
+            </div>
+          </article>
+
+          <article id="floor-21" data-number="21">
+            <div class="doorway">
+              <video
+                data-clip
+                data-src="/clips/21.mp4"
+                poster="/clips/21.jpg"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-label="Gameplay on floor 21"
+              ></video>
+            </div>
+            <div class="sign">
+              <h2>Meeting Rooms</h2>
+              <p>The glass walls break if you throw somebody at them.</p>
+            </div>
+          </article>
+
+          <article id="floor-13" data-number="13">
+            <div class="doorway">
+              <video
+                data-clip
+                data-src="/clips/13.mp4"
+                poster="/clips/13.jpg"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-label="Gameplay on floor 13"
+              ></video>
+            </div>
+            <div class="sign">
+              <h2>This Floor Does Not Exist</h2>
+              <p>The lights are out. People are still working.</p>
+            </div>
+          </article>
+
+          <article id="lobby" data-number="L">
+            <div class="doorway">
+              <video
+                data-clip
+                data-src="/clips/lobby.mp4"
+                poster="/clips/lobby.jpg"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-label="The CEO fight in the lobby"
+              ></video>
+            </div>
+            <div class="sign">
+              <h2>The Corner Office</h2>
+              <p>The CEO has your keycard.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="show" aria-labelledby="made-it">
+        <canvas id="concert" width="480" height="300" aria-hidden="true"></canvas>
+
+        <div class="scorecard paper">
+          <h2 id="made-it">You made it!</h2>
+          <p>Get here with 50 minutes to spare and you go backstage.</p>
+          <dl>
+            <div>
+              <dt>WASD</dt>
+              <dd>Move</dd>
+            </div>
+            <div>
+              <dt>Mouse</dt>
+              <dd>Look</dd>
+            </div>
+            <div>
+              <dt>Click</dt>
+              <dd>Staple</dd>
+            </div>
+            <div>
+              <dt>Shift</dt>
+              <dd>Dash into them</dd>
+            </div>
+            <div>
+              <dt>Right click</dt>
+              <dd>Confetti</dd>
+            </div>
+            <div>
+              <dt>E</dt>
+              <dd>Encore, when full</dd>
+            </div>
+          </dl>
+          <a class="ticket" href="/play/">Press Enter to play</a>
+          <p class="keyboard">It needs a keyboard, so play it on a computer.</p>
+        </div>
+
+        <footer>
+          <p>
+            Made by <a href="https://github.com/gpu004">Tushar</a>. The code is
+            <a href="https://github.com/gpu004/tyler-swift-concert">on GitHub</a>.
+          </p>
+          <p>A fan project, not affiliated with Taylor Swift.</p>
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>

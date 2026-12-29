@@ -1,0 +1,7 @@
+{
+  "extends": "../typescript/tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "bun"]
+  },
+  "include": ["src", "tools", "vite.config.ts"]
+}
